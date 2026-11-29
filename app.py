@@ -1,6 +1,7 @@
 """Caregiver dashboard for the WiFi Smart Home Monitor.
 
 Reads predictions from the SQLite activity log (data/activity_log.db).
+The AI summary and "Ask about the log" use agent.py (Google Gemini, key in .env).
 Fill it with a simulated day first:
     .\\.venv\\Scripts\\python.exe simulate_day.py
 Then run:
@@ -12,6 +13,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import streamlit as st
 
+import agent
 import charts
 import styles
 from activity_log import DB_PATH, find_falls, find_inactivity, load_events
@@ -97,10 +99,29 @@ with main:
                     with st.container(key=f"chip-{key}", width="content"):
                         st.markdown(text)
 
-    # 2. Summary
+    # 2. Summary: plain rule-based text, or Gemini's version once the button
+    # is pressed. Cached per day and alert settings, so the API is only called
+    # on the button, not on every page refresh.
+    settings = agent.Settings(hours, day_start, day_end, fall_conf)
+    summary_key = (str(day), hours, day_start, day_end, fall_conf, len(events))
     with st.container(key="card-summary"):
         st.subheader(":violet[:material/auto_awesome:] Daily summary")
-        st.write(summarize_day(day_events, gaps, falls))
+        saved = st.session_state.get("ai_summary")
+        if saved and saved[0] == summary_key:
+            _, text, used_ai = saved
+            st.write(text)  # on failure this is the plain summary plus the reason
+            if used_ai:
+                st.caption("Written by Gemini from the activity log.")
+        else:
+            st.write(summarize_day(day_events, gaps, falls))
+        if not day_events.empty:
+            if st.button("AI summary", icon=":material/auto_awesome:",
+                         disabled=not agent.has_key(),
+                         help=None if agent.has_key() else "Add GEMINI_API_KEY to .env"):
+                with st.spinner("Asking Gemini..."):
+                    st.session_state["ai_summary"] = (
+                        summary_key, *agent.daily_summary(events, day, settings))
+                st.rerun()
 
     # 3. Timeline
     with st.container(key="card-timeline"):
@@ -137,6 +158,23 @@ with main:
                 c2.markdown(status)
                 c3.markdown(f"{ev['time']:%H:%M}")
                 c4.markdown(f"{ev['confidence']:.0%}")
+
+    # Ask about the log (Gemini chat)
+    with st.container(key="card-ask"):
+        st.subheader(":violet[:material/forum:] Ask about the log")
+        if not agent.has_key():
+            st.caption("Add GEMINI_API_KEY to .env to ask questions.")
+        else:
+            history = st.session_state.setdefault("chat", [])
+            for msg in history:
+                st.chat_message(msg["role"]).write(msg["content"])
+            question = st.chat_input("e.g. Was anyone moving after the fall?")
+            if question:
+                with st.spinner("Looking through the log..."):
+                    answer, _ = agent.ask(events, question, history, settings, day=day)
+                history += [{"role": "user", "content": question},
+                            {"role": "assistant", "content": answer}]
+                st.rerun()
 
 with side:
     # Active hours gauge

@@ -5,3 +5,5 @@ scikit-learn
 streamlit
 pyserial
 gdown
+google-genai
+python-dotenv
