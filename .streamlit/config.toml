@@ -1,6 +1,7 @@
 # Dark navy "smart home hub" look. Locked to dark so the cards always match.
 
 [server]
+address = "localhost"        # only this computer can open the dashboard
 enableStaticServing = true   # serves static/hero.jpg (optional hero photo)
 
 [client]
