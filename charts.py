@@ -5,13 +5,18 @@ import math
 import altair as alt
 import pandas as pd
 
-BLUE = "#5B8CFF"
 VIOLET = "#8E7CFF"
 ORANGE = "#F5A524"
 RED = "#FF5C6C"
 GRAY = "#8A8FB3"
 TRACK = "#262A4D"
+DEEP_VIOLET = "#4A3FA8"
 
+# Fixed color per activity. Green, amber and red are left out on purpose: they
+# only mean status (OK / check in / possible fall), so Fall is the only red.
+ACTIVITY_COLORS = {"Walk": "#5B8CFF", "Run": "#22D3EE", "Stand up": "#A78BFA",
+                   "Sit down": "#E879F9", "Pick up": "#F9A8D4", "Lie down": "#94A3B8",
+                   "Fall": RED}
 ACTIVITY_ORDER = ["Walk", "Run", "Stand up", "Sit down", "Pick up", "Lie down", "Fall"]
 
 
@@ -31,7 +36,13 @@ def _hour_axis():
                                labelExpr="(datum.value < 10 ? '0' : '') + datum.value + ':00'"))
 
 
-def timeline(day_events, gaps, falls, day_start, day_end):
+def _activity_color():
+    return alt.Color("activity:N", legend=None,
+                     scale=alt.Scale(domain=list(ACTIVITY_COLORS),
+                                     range=list(ACTIVITY_COLORS.values())))
+
+
+def timeline(day_events, gaps, falls, day_start, day_end, height=250):
     """00:00-24:00 chart: dots per detection, quiet periods, falls, night."""
     x = _hour_axis()
     night = pd.DataFrame({"hour": [0, day_end], "end": [day_start, 24],
@@ -54,7 +65,6 @@ def timeline(day_events, gaps, falls, day_start, day_end):
             hour=day_events["time"].map(hour_of_day),
             clock=day_events["time"].dt.strftime("%H:%M"),
             sure=(day_events["confidence"] * 100).round().astype(int).astype(str) + "%",
-            kind=day_events["activity"].eq("Fall").map({True: "Possible fall", False: "Activity"}),
         )
         order = [a for a in ACTIVITY_ORDER if a in set(points["activity"])]
         order += sorted(set(points["activity"]) - set(order))
@@ -70,23 +80,23 @@ def timeline(day_events, gaps, falls, day_start, day_end):
                 x=x,
                 y=alt.Y("activity:N", sort=order, title=None,
                         axis=alt.Axis(grid=True, gridOpacity=0.12, domain=False, ticks=False)),
-                color=alt.Color("kind:N", legend=None,
-                                scale=alt.Scale(domain=["Activity", "Possible fall"],
-                                                range=[BLUE, RED])),
+                color=_activity_color(),
                 tooltip=tooltip,
             )
         )
-    return _clean(alt.layer(*layers).properties(height=250))
+    chart = alt.layer(*layers)
+    return _clean(chart.properties(height=height) if height else chart)
 
 
 def ring_gauge(fraction, big_text, small_text, color=VIOLET, size=220):
-    """Open ring gauge (270 degrees) with text in the middle."""
-    start, sweep = -0.75 * math.pi, 1.5 * math.pi
-    end = start + sweep * max(0.0, min(1.0, fraction))
-    arcs = pd.DataFrame({"s": [start, start], "e": [start + sweep, end],
-                         "c": [TRACK, color]})
-    ring = alt.Chart(arcs).mark_arc(innerRadius=size * 0.36, outerRadius=size * 0.43,
-                                    cornerRadius=8).encode(
+    """Dial of tick marks (270 degrees) with text in the middle."""
+    n, start, sweep = 45, -0.75 * math.pi, 1.5 * math.pi
+    step = sweep / n
+    lit = round(n * max(0.0, min(1.0, fraction)))
+    ticks = pd.DataFrame({"s": [start + i * step for i in range(n)]})
+    ticks["e"] = ticks["s"] + step * 0.55
+    ticks["c"] = [_mix(DEEP_VIOLET, color, i / n) if i < lit else TRACK for i in range(n)]
+    ring = alt.Chart(ticks).mark_arc(innerRadius=size * 0.36, outerRadius=size * 0.43).encode(
         theta=alt.Theta("s:Q", scale=None), theta2="e:Q",
         color=alt.Color("c:N", scale=None))
     big = alt.Chart(pd.DataFrame({"t": [big_text]})).mark_text(
@@ -96,7 +106,7 @@ def ring_gauge(fraction, big_text, small_text, color=VIOLET, size=220):
     return _clean(alt.layer(ring, big, small).properties(width=size, height=size))
 
 
-def hourly_area(day_events, color=BLUE):
+def hourly_area(day_events, color=VIOLET):
     """Detections per hour as a smooth area chart with a gradient fill."""
     counts = (day_events["time"].dt.hour.value_counts()
               .reindex(range(24), fill_value=0).rename_axis("hour").reset_index(name="n"))
@@ -110,27 +120,68 @@ def hourly_area(day_events, color=BLUE):
         tooltip=[alt.Tooltip("label:N", title="Hour"), alt.Tooltip("n:Q", title="Detections")],
     )
     fill = alt.Gradient(gradient="linear", x1=0, x2=0, y1=1, y2=0,
-                        stops=[alt.GradientStop(color="rgba(91,140,255,0.02)", offset=0),
-                               alt.GradientStop(color="rgba(91,140,255,0.45)", offset=1)])
+                        stops=[alt.GradientStop(color="rgba(142,124,255,0.02)", offset=0),
+                               alt.GradientStop(color="rgba(142,124,255,0.45)", offset=1)])
     area = base.mark_area(interpolate="monotone", line={"color": color, "strokeWidth": 2},
                           color=fill)
     dots = base.mark_point(size=1, opacity=0)  # wider hover target for the tooltip
-    return _clean(alt.layer(area, dots).properties(height=130))
+    return _clean(alt.layer(area, dots).properties(height=200))
 
 
-def activity_counts(day_events, color=BLUE):
+def activity_counts(day_events):
     """Horizontal bars: how often each activity was detected."""
     counts = day_events["activity"].value_counts().rename_axis("activity").reset_index(name="n")
-    bars = alt.Chart(counts).mark_bar(color=color, cornerRadiusEnd=6, height=18).encode(
+    bars = alt.Chart(counts).mark_bar(cornerRadiusEnd=6, height=18).encode(
         x=alt.X("n:Q", title="Times detected",
                 axis=alt.Axis(grid=True, gridOpacity=0.1, domain=False, ticks=False, tickMinStep=1)),
         y=alt.Y("activity:N", sort="-x", title=None, axis=alt.Axis(domain=False, ticks=False)),
+        color=_activity_color(),
         tooltip=[alt.Tooltip("activity:N", title="Activity"),
                  alt.Tooltip("n:Q", title="Times detected")],
     )
     return _clean(bars.properties(height=alt.Step(30)))
 
 
+def activity_mix(day_events):
+    """Donut: share of detections per activity."""
+    counts = day_events["activity"].value_counts().rename_axis("activity").reset_index(name="n")
+    order = [a for a in ACTIVITY_ORDER if a in set(counts["activity"])]
+    counts["rank"] = counts["activity"].map(
+        {a: i for i, a in enumerate(order)}).fillna(len(order))
+    donut = alt.Chart(counts).mark_arc(innerRadius=36, outerRadius=56, cornerRadius=4,
+                                       padAngle=0.02).encode(
+        theta=alt.Theta("n:Q", stack=True), order="rank:Q",
+        color=_activity_color().legend(title=None, orient="bottom", columns=2, values=order,
+                                        labelFontSize=13),
+        tooltip=[alt.Tooltip("activity:N", title="Activity"),
+                 alt.Tooltip("n:Q", title="Detections")])
+    return _clean(donut.properties(height=260, padding={"top": 10, "left": 5, "right": 5, "bottom": 5}))
+
+
+def confusion(table):
+    """Heatmap of true vs predicted activity. table: columns true, predicted, n, share."""
+    order = [a for a in ACTIVITY_ORDER if a in set(table["true"])]
+    base = alt.Chart(table).encode(
+        x=alt.X("predicted:N", sort=order, title="Model said",
+                axis=alt.Axis(labelAngle=0, domain=False, ticks=False, labelOverlap=False)),
+        y=alt.Y("true:N", sort=order, title="True activity",
+                axis=alt.Axis(domain=False, ticks=False)),
+        tooltip=[alt.Tooltip("true:N", title="True activity"),
+                 alt.Tooltip("predicted:N", title="Model said"),
+                 alt.Tooltip("n:Q", title="Windows")])
+    cells = base.mark_rect(cornerRadius=6).encode(
+        color=alt.Color("share:Q", legend=None,
+                        scale=alt.Scale(domain=[0, 1], range=["#1A1D3C", "#6C5CE7"])))
+    text = base.mark_text(fontSize=15, color="#E8E9F5").encode(text="n:Q")
+    return _clean(alt.layer(cells, text).properties(height=360))
+
+
 def _clean(chart):
     """Transparent background and no frame, so charts sit directly on the card."""
     return chart.properties(background="transparent").configure_view(stroke=None)
+
+
+def _mix(a, b, t):
+    """Blend two hex colors."""
+    pairs = zip(bytes.fromhex(a[1:]), bytes.fromhex(b[1:]))
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in pairs)
