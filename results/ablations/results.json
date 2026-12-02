@@ -1,0 +1,308 @@
+{
+  "A2_leakage": {
+    "test_windows_sharing_any_row_with_train": 0.988,
+    "test_windows_mostly_in_train_(>50%_rows)": 0.924,
+    "share_of_test_rows_found_in_train": 0.8016,
+    "1nn_raw_test_acc": 0.876,
+    "1nn_features_test_acc": 0.96
+  },
+  "A3_antennas": [
+    {
+      "antennas": 1,
+      "subcarriers": 30,
+      "channels": 30,
+      "val_acc": 0.9288,
+      "val_acc_min": 0.9173
+    },
+    {
+      "antennas": 1,
+      "subcarriers": 15,
+      "channels": 15,
+      "val_acc": 0.9308,
+      "val_acc_min": 0.9274
+    },
+    {
+      "antennas": 1,
+      "subcarriers": 8,
+      "channels": 8,
+      "val_acc": 0.9207,
+      "val_acc_min": 0.9194
+    },
+    {
+      "antennas": 2,
+      "subcarriers": 30,
+      "channels": 60,
+      "val_acc": 0.9496,
+      "val_acc_min": 0.9496
+    },
+    {
+      "antennas": 2,
+      "subcarriers": 15,
+      "channels": 30,
+      "val_acc": 0.9516,
+      "val_acc_min": 0.9516
+    },
+    {
+      "antennas": 2,
+      "subcarriers": 8,
+      "channels": 16,
+      "val_acc": 0.9556,
+      "val_acc_min": 0.9556
+    },
+    {
+      "antennas": 3,
+      "subcarriers": 30,
+      "channels": 90,
+      "val_acc": 0.9718,
+      "val_acc_min": 0.9718
+    },
+    {
+      "antennas": 3,
+      "subcarriers": 15,
+      "channels": 45,
+      "val_acc": 0.9718,
+      "val_acc_min": 0.9718
+    },
+    {
+      "antennas": 3,
+      "subcarriers": 8,
+      "channels": 24,
+      "val_acc": 0.9718,
+      "val_acc_min": 0.9718
+    }
+  ],
+  "A4_window": [
+    {
+      "steps": 25,
+      "val_acc": 0.873
+    },
+    {
+      "steps": 50,
+      "val_acc": 0.9012
+    },
+    {
+      "steps": 100,
+      "val_acc": 0.9294
+    },
+    {
+      "steps": 150,
+      "val_acc": 0.9577
+    },
+    {
+      "steps": 200,
+      "val_acc": 0.9698
+    },
+    {
+      "steps": 250,
+      "val_acc": 0.9718
+    }
+  ],
+  "A7_learning_curve": [
+    {
+      "train_share": 0.05,
+      "windows": 198,
+      "val_acc": 0.7513
+    },
+    {
+      "train_share": 0.1,
+      "windows": 397,
+      "val_acc": 0.8226
+    },
+    {
+      "train_share": 0.25,
+      "windows": 994,
+      "val_acc": 0.912
+    },
+    {
+      "train_share": 0.5,
+      "windows": 1988,
+      "val_acc": 0.9516
+    },
+    {
+      "train_share": 0.75,
+      "windows": 2982,
+      "val_acc": 0.9684
+    },
+    {
+      "train_share": 1.0,
+      "windows": 3977,
+      "val_acc": 0.9738
+    }
+  ],
+  "A5_robustness": [
+    {
+      "perturbation": "clean",
+      "level": 0,
+      "RandomForest_v1": 0.958,
+      "HistGradientBoosting_v2": 0.978
+    },
+    {
+      "perturbation": "noise",
+      "level": 0.05,
+      "RandomForest_v1": 0.842,
+      "HistGradientBoosting_v2": 0.926
+    },
+    {
+      "perturbation": "noise",
+      "level": 0.1,
+      "RandomForest_v1": 0.444,
+      "HistGradientBoosting_v2": 0.57
+    },
+    {
+      "perturbation": "noise",
+      "level": 0.2,
+      "RandomForest_v1": 0.366,
+      "HistGradientBoosting_v2": 0.27
+    },
+    {
+      "perturbation": "noise",
+      "level": 0.4,
+      "RandomForest_v1": 0.346,
+      "HistGradientBoosting_v2": 0.242
+    },
+    {
+      "perturbation": "scale",
+      "level": 0.8,
+      "RandomForest_v1": 0.232,
+      "HistGradientBoosting_v2": 0.354
+    },
+    {
+      "perturbation": "scale",
+      "level": 0.9,
+      "RandomForest_v1": 0.61,
+      "HistGradientBoosting_v2": 0.694
+    },
+    {
+      "perturbation": "scale",
+      "level": 1.1,
+      "RandomForest_v1": 0.768,
+      "HistGradientBoosting_v2": 0.78
+    },
+    {
+      "perturbation": "scale",
+      "level": 1.2,
+      "RandomForest_v1": 0.538,
+      "HistGradientBoosting_v2": 0.618
+    },
+    {
+      "perturbation": "drop_subcarriers",
+      "level": 0.1,
+      "RandomForest_v1": 0.952,
+      "HistGradientBoosting_v2": 0.97
+    },
+    {
+      "perturbation": "drop_subcarriers",
+      "level": 0.25,
+      "RandomForest_v1": 0.906,
+      "HistGradientBoosting_v2": 0.93
+    },
+    {
+      "perturbation": "drop_subcarriers",
+      "level": 0.5,
+      "RandomForest_v1": 0.432,
+      "HistGradientBoosting_v2": 0.54
+    }
+  ],
+  "A6_calibration": {
+    "RandomForest_v1": {
+      "ece": 0.1765,
+      "mean_conf": 0.7838,
+      "accuracy": 0.958,
+      "bins": [
+        {
+          "bin": "0.2-0.3",
+          "n": 3,
+          "mean_conf": 0.2844,
+          "accuracy": 0.6667
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 18,
+          "mean_conf": 0.3656,
+          "accuracy": 0.3333
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 25,
+          "mean_conf": 0.4616,
+          "accuracy": 0.84
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 24,
+          "mean_conf": 0.5489,
+          "accuracy": 1.0
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 62,
+          "mean_conf": 0.6516,
+          "accuracy": 0.9516
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 89,
+          "mean_conf": 0.756,
+          "accuracy": 0.9888
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 131,
+          "mean_conf": 0.8526,
+          "accuracy": 1.0
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 148,
+          "mean_conf": 0.9484,
+          "accuracy": 1.0
+        }
+      ],
+      "fall_conf_when_true_fall": 0.8707
+    },
+    "HistGradientBoosting_v2": {
+      "ece": 0.0159,
+      "mean_conf": 0.9863,
+      "accuracy": 0.978,
+      "bins": [
+        {
+          "bin": "0.4-0.5",
+          "n": 2,
+          "mean_conf": 0.4499,
+          "accuracy": 0.5
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 3,
+          "mean_conf": 0.5376,
+          "accuracy": 1.0
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 4,
+          "mean_conf": 0.6484,
+          "accuracy": 0.75
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 4,
+          "mean_conf": 0.7463,
+          "accuracy": 0.5
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 7,
+          "mean_conf": 0.8495,
+          "accuracy": 0.7143
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 480,
+          "mean_conf": 0.9982,
+          "accuracy": 0.9896
+        }
+      ],
+      "fall_conf_when_true_fall": 0.9811
+    }
+  }
+}

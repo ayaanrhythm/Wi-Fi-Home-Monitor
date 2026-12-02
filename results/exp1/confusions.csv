@@ -1,0 +1,14 @@
+true,predicted,count,per_day
+Sit down,Stand up,468,0.468
+Sit down,Fall,259,0.259
+Stand up,Sit down,258,0.258
+Sit down,Walk,125,0.125
+Sit down,Lie down,119,0.119
+Lie down,Sit down,107,0.107
+Lie down,Pick up,90,0.09
+Walk,Run,85,0.085
+Pick up,Lie down,68,0.068
+Lie down,Run,32,0.032
+Fall,Walk,30,0.03
+Fall,Pick up,23,0.023
+Run,Pick up,9,0.009

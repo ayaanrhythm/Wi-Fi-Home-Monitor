@@ -1,0 +1,54 @@
+{
+  "RandomForest_v1": [
+    {
+      "k": 1,
+      "step_accuracy": 0.9477,
+      "days_all_correct": 0.161,
+      "fall_caught": 0.947,
+      "false_red_falls_per_day": 0.0,
+      "false_soft_falls_per_day": 0.259
+    },
+    {
+      "k": 3,
+      "step_accuracy": 0.9946,
+      "days_all_correct": 0.84,
+      "fall_caught": 0.993,
+      "false_red_falls_per_day": 0.0,
+      "false_soft_falls_per_day": 0.004
+    },
+    {
+      "k": 5,
+      "step_accuracy": 0.9995,
+      "days_all_correct": 0.983,
+      "fall_caught": 1.0,
+      "false_red_falls_per_day": 0.0,
+      "false_soft_falls_per_day": 0.0
+    }
+  ],
+  "HistGradientBoosting_v2": [
+    {
+      "k": 1,
+      "step_accuracy": 0.9605,
+      "days_all_correct": 0.255,
+      "fall_caught": 0.97,
+      "false_red_falls_per_day": 0.0,
+      "false_soft_falls_per_day": 0.0
+    },
+    {
+      "k": 3,
+      "step_accuracy": 0.9968,
+      "days_all_correct": 0.902,
+      "fall_caught": 1.0,
+      "false_red_falls_per_day": 0.0,
+      "false_soft_falls_per_day": 0.0
+    },
+    {
+      "k": 5,
+      "step_accuracy": 1.0,
+      "days_all_correct": 1.0,
+      "fall_caught": 1.0,
+      "false_red_falls_per_day": 0.0,
+      "false_soft_falls_per_day": 0.0
+    }
+  ]
+}

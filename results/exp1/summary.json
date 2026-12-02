@@ -1,0 +1,22 @@
+{
+  "days": 1000,
+  "threshold": 0.5,
+  "inactivity_hours": 2.0,
+  "steps_per_day": 32,
+  "step_accuracy_mean": 0.9477,
+  "days_all_steps_correct": 0.161,
+  "fall_caught_rate": 0.947,
+  "fall_caught_expected": 0.9556,
+  "fall_soft_rate": 0.0,
+  "fall_missed_rate": 0.053,
+  "false_confident_falls_per_day": 0.0,
+  "false_confident_falls_expected": 0.0,
+  "days_with_false_confident_fall": 0.0,
+  "false_soft_falls_per_day": 0.259,
+  "quiet_caught_rate": 1.0,
+  "extra_gaps_per_day": 0.0,
+  "status_counts": {
+    "red": 947,
+    "orange": 53
+  }
+}
