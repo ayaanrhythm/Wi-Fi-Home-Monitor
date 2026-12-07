@@ -8,7 +8,8 @@ import ui
 
 
 def to_csv(events):
-    return events[["time", "activity", "confidence"]].to_csv(index=False).encode("utf-8")
+    table = events[["time", "activity", "confidence"]].round({"confidence": 3})
+    return table.to_csv(index=False).encode("utf-8")
 
 
 d = st.session_state["_d"]

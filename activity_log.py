@@ -58,6 +58,29 @@ def log_event(conn, time, activity, confidence):
     conn.commit()
 
 
+def log_events(conn, rows):
+    """Log many (time, activity, confidence) rows at once, with one commit."""
+    conn.executemany(
+        "INSERT INTO events (time, activity, confidence) VALUES (?, ?, ?)",
+        [(t.isoformat(timespec="seconds"), a, float(c)) for t, a, c in rows],
+    )
+    conn.commit()
+
+
+def day_range(db_path=DB_PATH):
+    """(first day, last day) in the log as dates, or None if nothing is logged."""
+    if not Path(db_path).exists():
+        return None
+    with sqlite3.connect(db_path) as conn:
+        try:
+            first, last = conn.execute("SELECT MIN(time), MAX(time) FROM events").fetchone()
+        except sqlite3.OperationalError:  # no events table yet
+            return None
+    if first is None:
+        return None
+    return datetime.fromisoformat(first).date(), datetime.fromisoformat(last).date()
+
+
 def load_events(db_path=DB_PATH):
     """Return all events as a DataFrame sorted by time (empty if no DB yet)."""
     if not Path(db_path).exists():

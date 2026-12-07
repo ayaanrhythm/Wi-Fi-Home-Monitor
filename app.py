@@ -1,9 +1,9 @@
 """La Casa: camera-free home monitor (caregiver dashboard).
 
 Reads predictions from the SQLite activity log (data/activity_log.db).
-The AI summary and "Ask about the log" use agent.py (Google Gemini, key in .env).
-Fill it with a simulated day first:
-    .\\.venv\\Scripts\\python.exe simulate_day.py
+The AI summary and the assistant use agent.py (Google Gemini, key in .env).
+Fill the log with replayed days first:
+    .\\.venv\\Scripts\\python.exe replay_esp32.py --days 60
 Then run:
     .\\.venv\\Scripts\\python.exe -m streamlit run app.py
 """
@@ -13,6 +13,7 @@ from datetime import date
 import streamlit as st
 
 import styles
+from activity_log import day_range
 from ai_cards import floating_chat
 from day_data import init_settings, load_day, sensor_label
 from ui import icon
@@ -38,8 +39,14 @@ with st.sidebar:
             with st.container(key="navcur" if p.title == page.title else f"navitem-{i}"):
                 st.page_link(p, width="stretch")
     st.html('<div class="side-label">Viewing</div>')
-    day = st.date_input("Day", value=date.today(), key="day", persist_state="session",
-                        label_visibility="collapsed")
+    # The calendar only offers days in the log. It opens on today, or on the
+    # last logged day if the log stops before today.
+    first, last = day_range() or (None, None)
+    if last and not first <= st.session_state.get("day", last) <= last:
+        del st.session_state["day"]  # a day from an older log
+    opening = min(max(date.today(), first), last) if last else date.today()
+    day = st.date_input("Day", value=opening, min_value=first, max_value=last, key="day",
+                        persist_state="session", label_visibility="collapsed")
     st.html(f"""
 <div class="side-foot">
   <div>{icon("person")} Caregiver view</div>

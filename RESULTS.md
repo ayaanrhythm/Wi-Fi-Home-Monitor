@@ -129,3 +129,9 @@ real fall at 19:30 is caught (99%). A non-fall at 19:10 is also flagged as
 a possible fall (54%). The quiet-afternoon alert fires as planned. The
 mistakes are left in on purpose, so the demo shows what the models can
 really do.
+
+`replay_esp32.py --days 60` adds 59 made-up days before the scripted one,
+each with its own routine. Over all 60 days (seed 0, ending 2026-12-06),
+1,097 of 2,106 events are predicted correctly (52%). 32 days are calm, 15
+have a quiet-afternoon alert, and 13 have a possible fall: 5 with a real
+fall, and 8 where the fall model raised a false alarm.

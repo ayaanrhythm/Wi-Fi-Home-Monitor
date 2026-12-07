@@ -15,25 +15,34 @@ is logged as "Empty room" or "Resting" (someone there but still).
 Without the CSI-Bench data (download_csibench.py, needs a Kaggle token)
 the fall and presence steps are skipped.
 
-Two modes:
+Modes:
+    python replay_esp32.py --days 60   # fill the last 60 days, ending today
+    python replay_esp32.py --day       # fill only today
     python replay_esp32.py             # live: one clip every 10 s, logged at the current time
     python replay_esp32.py --every 3   # live, faster
-    python replay_esp32.py --day       # fill today with a scripted day at once
+
+--days and --day start from an empty log. The last day is always the
+scripted demo day (ROUTINE below: a long quiet afternoon and a fall at
+19:30). Every earlier day is a different, made-up routine built from the
+same habits, so some days have a nap long enough to raise the quiet alert,
+a few have a real fall, and many are calm. The same dates always get the
+same days, so re-running gives the same history. Add --end 2026-12-07 to
+end on another date.
 
 Live mode keeps adding to the log until you press Ctrl+C. Refresh the
-dashboard to see new events. --day starts from an empty log.
+dashboard to see new events.
 
 Run train_esp32.py (and train_csibench.py) first.
 """
 
 import argparse
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import joblib
 import numpy as np
 
-from activity_log import DB_PATH, connect, log_event, set_source
+from activity_log import DB_PATH, connect, log_event, log_events, set_source
 from train_esp32 import MODEL_PATH, extract_esp32_features, load_all
 
 # A daily routine as (time, kind, true label). kind is "act" (activity),
@@ -56,6 +65,81 @@ ROUTINE = [
     ("21:30", "act", "Stand"), ("21:32", "act", "Walk"), ("21:50", "act", "Sit down"),
     ("23:00", "room", "Person"),
 ]
+
+
+# Movements for the made-up days, with how often each one is picked
+MOVES = ["Walk", "Sit down", "Stand", "Bend down", "Jog"]
+MOVE_ODDS = [0.4, 0.2, 0.2, 0.15, 0.05]
+
+
+def varied_routine(rng, day):
+    """A made-up day with the same habits as ROUTINE, as (HH:MM, kind, true label).
+
+    Wake-up, outings, naps and bedtime move around from day to day. Gaps
+    between movements stay under 2 hours, except for a long nap on some
+    afternoons, which is meant to raise the quiet alert. Most days have no
+    fall. Some have a "Nonfall" fall-task clip (the fall model sometimes
+    mistakes these for falls), and a few have a real fall.
+    """
+    steps = []
+
+    def add(minute, kind, label):
+        steps.append((int(minute), kind, label))
+
+    def move_until(t, end, gap=(10, 45)):
+        while t < end:
+            add(t, "act", rng.choice(MOVES, p=MOVE_ODDS))
+            t += int(rng.integers(*gap))
+        return t
+
+    weekend = day.weekday() >= 5
+    wake = int(rng.integers(6 * 60 + 15, 7 * 60 + 45)) + (int(rng.integers(20, 60)) if weekend else 0)
+    add(wake - int(rng.integers(20, 50)), "room", "Person")  # still in bed
+    add(wake, "act", "Stand")
+    add(wake + 2, "act", "Walk")
+    t = move_until(wake + 15, 9 * 60 + int(rng.integers(0, 60)))
+
+    if rng.random() < 0.5:  # out of the house for a while (under 2 h)
+        out = t + int(rng.integers(5, 20))
+        length = int(rng.integers(40, 90))
+        add(out, "room", "Empty")
+        if length > 60:
+            add(out + length // 2, "room", "Empty")
+        t = out + length
+        add(t, "act", "Walk")
+    t = move_until(t + 10, 12 * 60 + int(rng.integers(-20, 20)))
+
+    add(t, "act", "Sit down")  # lunch
+    t += int(rng.integers(30, 55))
+    add(t, "act", "Stand")
+    add(t + 2, "act", "Walk")
+    t += 2
+
+    nap = rng.random()
+    if nap < 0.75:  # long nap (quiet alert) or short nap
+        length = int(rng.integers(130, 210)) if nap < 0.3 else int(rng.integers(40, 100))
+        start = t + int(rng.integers(10, 40))
+        add(start, "act", "Sit down")
+        for k in range(start + 30, start + length - 10, 50):
+            add(k, "room", "Person")
+        t = start + length
+        add(t, "act", "Stand")
+        add(t + 2, "act", "Walk")
+    t = move_until(t + 10, 21 * 60 + int(rng.integers(0, 60)), gap=(15, 50))
+    add(t, "act", "Sit down")  # evening, then bed
+    add(t + int(rng.integers(40, 80)), "room", "Person")
+
+    moves = [m for m, kind, _ in steps if kind == "act" and wake + 30 < m < 21 * 60]
+    for _ in range(rng.choice([0, 1, 2], p=[0.75, 0.22, 0.03])):
+        add(rng.choice(moves) + 1, "fall", "Nonfall")
+    if rng.random() < 0.05:  # a real fall, then getting back up
+        f = rng.choice(moves) + 1
+        add(f, "fall", "Fall")
+        add(f + int(rng.integers(3, 12)), "act", "Stand")
+        add(f + int(rng.integers(13, 16)), "act", "Walk")
+
+    steps = sorted({m: (m, k, lab) for m, k, lab in steps if 0 <= m < 24 * 60}.values())
+    return [(f"{m // 60:02d}:{m % 60:02d}", k, lab) for m, k, lab in steps]
 
 
 class Source:
@@ -126,24 +210,43 @@ def show(clock, name, conf, ok, true_label):
           flush=True)
 
 
-def replay_day(sources, rng):
+def replay_days(sources, end, n_days, seed):
+    """Fill n_days ending on `end`: made-up days, then the scripted demo day."""
     if DB_PATH.exists():
         DB_PATH.unlink()  # start from an empty log
     conn = connect()
     set_source(conn, source_text(sources))
-    day = datetime.combine(datetime.now().date(), datetime.min.time())
-    n = correct = 0
-    for clock, kind, true_label in ROUTINE:
-        result = step(sources, rng, kind, true_label)
-        if result is None:
-            continue
-        name, conf, ok = result
-        h, m = map(int, clock.split(":"))
-        log_event(conn, day + timedelta(hours=h, minutes=m), name, conf)
-        n, correct = n + 1, correct + ok
-        show(clock, name, conf, ok, true_label)
+    total = correct = 0
+    for i in range(n_days):
+        day = end - timedelta(days=n_days - 1 - i)
+        demo = day == end
+        # The demo day uses the same random choices as before, so it doesn't
+        # change; every other date gets its own seed and its own routine.
+        rng = np.random.default_rng(seed if demo else [seed, day.toordinal()])
+        routine = ROUTINE if demo else varied_routine(rng, day)
+        midnight = datetime.combine(day, datetime.min.time())
+        rows, ok_day, notes = [], 0, []
+        for clock, kind, true_label in routine:
+            result = step(sources, rng, kind, true_label)
+            if result is None:
+                continue
+            name, conf, ok = result
+            h, m = map(int, clock.split(":"))
+            rows.append((midnight + timedelta(hours=h, minutes=m), name, conf))
+            ok_day += ok
+            if n_days == 1:
+                show(clock, name, conf, ok, true_label)
+            if name == "Fall":
+                notes.append(f"fall flagged {clock} ({conf:.0%}{'' if true_label == 'Fall' else ', not a real fall'})")
+        log_events(conn, rows)
+        total, correct = total + len(rows), correct + ok_day
+        if n_days > 1:
+            label = "demo day" if demo else f"{day:%a}"
+            print(f"{day}  {label:<8} {len(rows):>2} events, {ok_day:>2} correct"
+                  + (f"   {'; '.join(notes)}" if notes else ""), flush=True)
     conn.close()
-    print(f"\nLogged {n} events to {DB_PATH} ({correct}/{n} predicted correctly)")
+    print(f"\nLogged {total} events over {n_days} day{'s' * (n_days != 1)} to {DB_PATH} "
+          f"({correct}/{total} predicted correctly)")
 
 
 def replay_live(sources, rng, every):
@@ -169,15 +272,19 @@ def replay_live(sources, rng, every):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--day", action="store_true", help="fill today with a scripted day at once")
+    p.add_argument("--days", type=int, help="fill this many days, ending today (or --end)")
+    p.add_argument("--day", action="store_true", help="fill only today (same as --days 1)")
+    p.add_argument("--end", type=date.fromisoformat, default=date.today(),
+                   help="last day to fill, as YYYY-MM-DD (default: today)")
     p.add_argument("--every", type=float, default=10, help="seconds between clips (live)")
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 
     sources = load_sources()
     rng = np.random.default_rng(args.seed)
-    if args.day:
-        replay_day(sources, rng)
+    n_days = 1 if args.day else args.days
+    if n_days:
+        replay_days(sources, args.end, n_days, args.seed)
     else:
         replay_live(sources, rng, args.every)
 

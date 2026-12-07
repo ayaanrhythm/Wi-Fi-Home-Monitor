@@ -202,8 +202,6 @@ CSS = """
 
 /* Summary text */
 [class*="st-key-prose-"] p { font-size: 0.94rem; line-height: 1.65; color: #CFCBC2; }
-.prose { font-size: 0.94rem; line-height: 1.65; color: #CFCBC2; }
-.prose p { margin: 0 0 0.6rem; }
 .fine { font-size: 0.78rem; color: var(--faint); line-height: 1.55; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.8rem; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }

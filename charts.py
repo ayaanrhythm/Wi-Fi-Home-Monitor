@@ -165,23 +165,26 @@ def activity_mix(day_events):
     return _clean(donut.properties(height=290, padding={"top": 10, "left": 5, "right": 5, "bottom": 5}))
 
 
-def confusion(table):
-    """Heatmap of true vs predicted activity. table: columns true, predicted, n, share."""
-    order = [a for a in ACTIVITY_ORDER if a in set(table["true"])]
+def confusion(table, order=None, truth="True activity", unit="Windows", height=360):
+    """Heatmap of true vs predicted class. table: columns true, predicted, n, share.
+
+    order is the label order (default: the usual activity order).
+    """
+    order = order or [a for a in ACTIVITY_ORDER if a in set(table["true"])]
     base = alt.Chart(table).encode(
         x=alt.X("predicted:N", sort=order, title="Model said",
                 axis=alt.Axis(labelAngle=0, domain=False, ticks=False, labelOverlap=False)),
-        y=alt.Y("true:N", sort=order, title="True activity",
+        y=alt.Y("true:N", sort=order, title=truth,
                 axis=alt.Axis(domain=False, ticks=False)),
-        tooltip=[alt.Tooltip("true:N", title="True activity"),
+        tooltip=[alt.Tooltip("true:N", title=truth),
                  alt.Tooltip("predicted:N", title="Model said"),
-                 alt.Tooltip("n:Q", title="Windows")])
+                 alt.Tooltip("n:Q", title=unit)])
     cells = base.mark_rect(cornerRadius=6).encode(
         color=alt.Color("share:Q", legend=None,
                         scale=alt.Scale(domain=[0, 1], range=["#131418", ACCENT], interpolate="rgb")))
     text = base.mark_text(fontSize=15).encode(
         text="n:Q", color=alt.condition("datum.share > 0.55", alt.value("#17130D"), alt.value(TEXT)))
-    return _clean(alt.layer(cells, text).properties(height=360))
+    return _clean(alt.layer(cells, text).properties(height=height))
 
 
 def _clean(chart):

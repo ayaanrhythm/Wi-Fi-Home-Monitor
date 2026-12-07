@@ -24,18 +24,17 @@ ICONS = {"Walk": "directions_walk", "Run": "directions_run", "Stand up": "access
          "Bend down": "accessibility", "Empty room": "door_open",
          "Resting": "airline_seat_flat", "Movement": "sensors"}
 
-SIMULATED_NOTE = ("Simulated day: real model predictions on UT-HAR windows, "
-                  "replayed on a scripted schedule. Not live CSI.")
+UNKNOWN_NOTE = "The log doesn't say where these events came from. Not live CSI."
 
 
 def data_note():
     """Where the logged events came from, as saved by the replay script."""
-    return get_source() or SIMULATED_NOTE
+    return get_source() or UNKNOWN_NOTE
 
 
 def sensor_label():
     """Short name of the data source for the Sensor tiles."""
-    return "Replayed CSI" if (get_source() or "").startswith("Replayed") else "Simulated"
+    return "Replayed CSI" if (get_source() or "").startswith("Replayed") else "Logged"
 
 
 def init_settings():
@@ -54,7 +53,7 @@ def load_day(day):
     if events.empty:
         st.title("La Casa")
         st.warning(f"No activity logged yet in {DB_PATH.name}. "
-                   "Run `simulate_day.py` to replay a simulated day.")
+                   "Run `replay_esp32.py --days 60` to fill it with replayed days.")
         st.stop()
 
     hours, fall_conf = st.session_state.hours, st.session_state.fall_conf

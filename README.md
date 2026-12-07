@@ -1,7 +1,10 @@
-# WiFi-Based Smart Home Activity Monitoring Agent
+# La Casa
 
-Recognizes activities (walking, sitting, falling, ...) from WiFi CSI signals
-captured by ESP32 boards, logs them, and shows them on a dashboard with alerts.
+A camera-free home monitor. It recognizes activities (walking, sitting,
+falls, an empty room, ...) from WiFi CSI signals, logs them, and shows them
+on a caregiver dashboard with alerts and an AI assistant.
+
+Class project: WiFi-Based Smart Home Activity Monitoring Agent.
 Final demo: **Dec 7, 2026**.
 
 ## Setup
@@ -14,14 +17,12 @@ cd wifi-home-monitor
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python download_data.py         # gets the UT-HAR dataset (~380 MB)
-python train.py                 # trains the model
 ```
 
 If `Activate.ps1` says running scripts is disabled, run
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
 
-For the AI summary and Q&A, get a free Gemini key at
+For the AI summary and the assistant, get a free Gemini key at
 https://aistudio.google.com/apikey, then:
 
 ```powershell
@@ -31,46 +32,64 @@ notepad .env                    # paste the key after GEMINI_API_KEY=
 
 Without a key the dashboard still works and shows a plain summary instead.
 
-If Google Drive blocks the download, get `UT_HAR.zip` from a teammate and run
-`python download_data.py C:\path\to\UT_HAR.zip`.
+## Get the data and train the models
 
-## Commands
+The datasets and models stay out of git (`data/` and `models/` are
+ignored), so run these once after cloning:
+
+```powershell
+python download_esp32.py             # MMU ESP32 dataset (~113 MB)
+python train_esp32.py                # activity model, tested on unseen people
+python download_csibench.py          # falls + empty room from CSI-Bench (~300 MB, needs Kaggle token)
+python train_csibench.py             # fall and empty-room models
+```
+
+CSI-Bench needs your own Kaggle token: kaggle.com, Settings, API, Create
+New Token, then move `kaggle.json` to `%USERPROFILE%\.kaggle\`. Without it
+the replay still runs, just without falls and empty-room periods.
+
+The first model, on the UT-HAR dataset, is only shown on the Models page:
+
+```powershell
+python download_data.py              # UT-HAR (~380 MB)
+python train.py
+```
+
+If Google Drive blocks that download, get `UT_HAR.zip` from a teammate and
+run `python download_data.py C:\path\to\UT_HAR.zip`.
+
+How well each model does on people it never saw is in RESULTS.md and on
+the Models page.
+
+## Run La Casa
+
+```powershell
+python replay_esp32.py --days 60     # fill the log with 60 replayed days, ending today
+python -m streamlit run app.py       # open the dashboard
+```
+
+The replay runs real recordings of people the models never trained on
+through the models, and logs what they predict on a made-up daily
+schedule. It is not live data, and the dashboard says so. The last day is
+the scripted demo day (a long quiet afternoon and a fall at 19:30). The
+days before it vary: some have a nap long enough to raise the quiet alert,
+a few have a fall, and most are calm. Pick any of them in the calendar.
+
+Run the replay again on the morning of the demo, so the last day is today.
+`--end 2026-12-07` ends on another date, and `--day` fills only today.
+
+## Other commands
 
 Activate the venv first in each new terminal (`.\.venv\Scripts\Activate.ps1`).
 
 ```powershell
-python simulate_day.py               # fill the activity log with a simulated day
+python replay_esp32.py               # stream one replayed clip every 10 s (Ctrl+C to stop)
 python show_log.py                   # view the log and alerts in the terminal
-python -m streamlit run app.py       # open the dashboard
 python agent.py                      # AI summary of the latest day
 python agent.py "When was the fall?" # ask the AI about the log
-python predict.py                    # try the model on sample windows
 ```
-
-Replaying real ESP32 data (recorded, not live):
-
-```powershell
-python download_esp32.py             # MMU ESP32 dataset (~113 MB)
-python train_esp32.py                # train and test on unseen people (see RESULTS.md)
-python download_csibench.py          # falls + empty room from CSI-Bench (~300 MB, needs Kaggle token)
-python train_csibench.py             # train and test the fall and empty-room models
-python replay_esp32.py --day         # fill today with replayed predictions
-python replay_esp32.py               # or stream one clip every 10 s (Ctrl+C to stop)
-```
-
-The datasets and models stay out of git (`data/` and `models/` are ignored),
-so after pulling, run the commands above. CSI-Bench needs your own Kaggle
-token: kaggle.com, Settings, API, Create New Token, then move `kaggle.json`
-to `%USERPROFILE%\.kaggle\`. Without it the replay still runs, just without
-falls and empty-room periods. Run `--day` on the day of the demo, since it
-fills in today's date. Accuracy on unseen people is in RESULTS.md.
-
-Note: the 95.8% test accuracy is optimistic, since UT-HAR's test windows
-overlap its training windows.
 
 ## Remaining tasks
 
-- Check which UT-HAR label number is which activity
 - Live ESP32 data collection and prediction
-- Dashboard polish
-- Demo script (with the simulated day as a fallback)
+- Demo script
