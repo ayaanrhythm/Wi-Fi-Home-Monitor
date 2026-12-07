@@ -51,8 +51,81 @@ other.
   install would need some recordings from that room.
 - The confidences it reports are too high. Wrong predictions often show
   over 90%.
-- There is no empty-room class and no fall class in this data.
+- There is no empty-room class and no fall class in this data. Those come
+  from CSI-Bench, below.
 
 **Saved model:** models/esp32_model.joblib is trained on volunteers 1 to 6
 only. On volunteers 7 and 8 it scores 56.0%. replay_esp32.py uses only
 volunteers 7 and 8.
+
+## Fall model (train_csibench.py)
+
+**Data:** the ESP32 clips from CSI-Bench's fall task (Zhu et al., NeurIPS
+2025, Kaggle, CC BY-NC-ND 4.0). That's 494 clips of 5 s each (277 falls,
+217 non-falls), 64 subcarriers at 100 Hz, from 9 people in real homes.
+CSI-Bench itself marks the ESP32 part as its "hard" fall test.
+
+**Model:** motion energy over time (peak, burst length, movement before
+and after the peak) plus the spectrum, then gradient boosted trees.
+
+**Test:** leave one person out (9 people).
+
+| Test | Accuracy |
+|---|---|
+| Unseen person (headline) | **61.3%** (range 47.5 to 71.4%) |
+| Always saying "Fall" | 56.1% |
+| Random 80/20 split | about 61% |
+
+Falls: precision 0.63, recall 0.74. Non-falls: 45% are wrongly flagged as
+falls.
+
+**What this means:** with this little ESP32 data the fall model is only a
+bit better than guessing. Even a random split doesn't help, so the problem
+is the amount and noisiness of the data, not overfitting to people. It
+catches about 3 of 4 falls but raises many false alarms. That's why the
+dashboard treats a fall as a "please check in", not a certainty.
+
+**Saved model:** models/fall_model.joblib is trained without people U19
+and U21, who are kept for the replay. On them it scores 55.4%.
+
+## Empty-room model (train_csibench.py)
+
+**Data:** CSI-Bench breathing task: an empty room vs. a person asleep in
+it. That's the hardest presence case, because a sleeping person barely
+moves. These are smart-home WiFi devices, not ESP32. CSI-Bench has no
+ESP32 empty-room data. Only setups that recorded both cases are used, so
+the model can't tell them apart by setup instead of by person:
+- Home E10, setup "near fridge", 208 subcarriers: 800 empty + 800 asleep
+  clips (training).
+- Home E09, 240 subcarriers: 300 + 300 clips (testing only). This is a
+  different home, person and device type.
+
+Each clip is 10 s at 30 Hz.
+
+**Model:** features that work for any number of subcarriers: the spectrum
+in frequency bands (breathing is about 0.2 to 0.5 Hz), how much the signal
+varies, and how similarly the subcarriers move. Then gradient boosted
+trees.
+
+| Test | Accuracy |
+|---|---|
+| Unseen home E09 (headline) | **62.3%** |
+| Same home, unseen device | 63.2% (std 12.9%) |
+| Random split within home E10 | about 76% |
+| Chance | 50% |
+
+On the unseen home, it finds 81% of the empty rooms but only 44% of the
+sleeping people. It tends to call a still, sleeping person an empty room.
+
+## Replay (replay_esp32.py)
+
+The replay only uses clips the models never trained on:
+- activities: MMU volunteers 7 and 8
+- falls: CSI-Bench people U19 and U21
+- empty room and resting: CSI-Bench home E09
+
+In the scripted day (seed 0), 18 of 40 events are predicted correctly. The
+real fall at 19:30 is caught (99%). A non-fall at 19:10 is also flagged as
+a possible fall (54%). The quiet-afternoon alert fires as planned. The
+mistakes are left in on purpose, so the demo shows what the models can
+really do.
