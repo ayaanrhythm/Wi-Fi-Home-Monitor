@@ -1,6 +1,6 @@
 """Models page: how good the activity model is, and what it can't do.
 
-Every number is computed here from the saved model and the UT-HAR files.
+Every number is computed here from the saved model and the EHUNAM files.
 """
 
 import numpy as np
@@ -10,14 +10,15 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 import charts
 from predict import MODEL_PATH, load_model
-from train import DATA_DIR, extract_features, load_split
+from train import DATA_DIR, SPLITS, extract_features, load_split
 
 
 @st.cache_data(show_spinner="Checking the model on the test data...", max_entries=2)
 def evaluate(model_saved_at):
     """Score the saved model. model_saved_at makes a retrained model count as new."""
     model, names = load_model()
-    out = {"names": names, "kind": type(model).__name__, "trees": model.n_estimators}
+    out = {"names": names, "kind": type(model).__name__,
+           "trees": getattr(model, "n_estimators", None) or getattr(model, "n_iter_", 0)}
     for split in ("train", "val", "test"):
         X, y = load_split(split)
         out[f"n_{split}"] = len(y)
@@ -38,16 +39,18 @@ st.caption("How well the activity model works, and where it doesn't.")
 if not MODEL_PATH.exists():
     st.warning("No trained model yet. Run `train.py` first.")
     st.stop()
-if not (DATA_DIR / "data" / "X_test.csv").exists():
-    st.warning("The UT-HAR dataset is missing. Run `download_data.py` first.")
+if not (DATA_DIR / "captures.csv").exists():
+    st.warning("The EHUNAM dataset is missing. Run `download_data.py` first.")
     st.stop()
 
 m = evaluate(MODEL_PATH.stat().st_mtime)
 
 with st.container(key="card-model"):
-    st.subheader("UT-HAR activity model")
-    st.markdown(f":gray[Random forest with {m['trees']} trees. "
-                f"Trained on {m['n_train']:,} windows of {len(m['names'])} activities.]")
+    st.subheader("EHUNAM activity model")
+    st.markdown(f":gray[Gradient-boosted trees ({m['trees']} rounds) on 4 s windows. "
+                f"Trained on {m['n_train']:,} windows of {len(m['names'])} classes "
+                f"(empty room + 6 activities). Tested on people {', '.join(SPLITS['test'])}, "
+                f"who are not in the training data.]")
     with st.container(horizontal=True, gap="large"):
         st.metric("Test accuracy", f"{m['test']:.1%}", help=f"{m['n_test']} windows", width="content")
         st.metric("Validation accuracy", f"{m['val']:.1%}", help=f"{m['n_val']} windows", width="content")
@@ -57,15 +60,14 @@ with st.container(key="card-model"):
 with st.container(key="card-limits"):
     st.subheader(":orange[:material/warning:] Limitations")
     st.markdown("""
-- **The accuracy is optimistic.** UT-HAR's test windows overlap its training windows,
-  so the model has partly seen them before. Expect less on new people and rooms.
-- **It is not our hardware.** UT-HAR was recorded with an Intel 5300 WiFi card. Our
-  ESP32 boards give different signals, so it can't be assumed to work on them. It needs
-  retraining on ESP32 recordings.
-- **There is no "empty room" class.** The model always picks one of its activities,
-  even if nobody is there.
-- **The label names are not verified.** The dataset doesn't say which number is which
-  activity. The names follow the order listed in the SenseFi paper.
+- **Only two rooms and seven people.** The test people are new, but the rooms are
+  the same ones (a classroom and an office). Expect less in a new home.
+- **It is not our hardware.** EHUNAM was recorded with a Raspberry Pi 4 (Nexmon,
+  5 GHz, 80 MHz). Our ESP32 boards give different signals, so it needs retraining
+  on ESP32 recordings.
+- **Falls are staged.** Each fall capture is 60 s of a person dropping onto a mattress
+  six times, so some "Fall" windows also contain lying or getting up.
+- **Missing activities.** EHUNAM has no running, lying down or picking things up.
 """)
 
 with st.container(key="card-confusion"):

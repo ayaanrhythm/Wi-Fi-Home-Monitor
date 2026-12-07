@@ -208,5 +208,5 @@ with col_rules:
         for key, tone, icon, name, value in checks:
             info_row(key, tone, icon, name, value)
 
-st.caption("Simulated day: real model predictions on UT-HAR windows, "
-           "replayed on a scripted schedule. Not live CSI.")
+st.caption("Simulated day: real model predictions on EHUNAM windows of people the model "
+           "never trained on, replayed on a scripted schedule. Not live CSI.")

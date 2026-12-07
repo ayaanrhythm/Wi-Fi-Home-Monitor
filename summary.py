@@ -9,11 +9,10 @@ inputs and output, without touching app.py.
 # How each model label reads in a sentence
 PHRASES = {
     "Walk": "walking",
-    "Run": "running",
-    "Sit down": "sitting down",
-    "Stand up": "standing up",
-    "Lie down": "lying down",
-    "Pick up": "picking things up",
+    "Jump": "jumping",
+    "Stand": "standing",
+    "Sit": "sitting",
+    "Sit-stand": "sitting down and getting up",
     "Fall": "a possible fall",
 }
 

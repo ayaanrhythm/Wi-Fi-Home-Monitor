@@ -15,8 +15,8 @@ from activity_log import DB_PATH, find_falls, find_inactivity, load_events
 
 DEFAULTS = {"hours": 2.0, "waking": (7, 22), "fall_conf": 0.5}
 
-ICONS = {"Walk": "directions_walk", "Run": "directions_run", "Stand up": "accessibility_new",
-         "Sit down": "chair", "Pick up": "back_hand", "Lie down": "bed",
+ICONS = {"Walk": "directions_walk", "Jump": "sports_gymnastics", "Stand": "accessibility_new",
+         "Sit-stand": "airline_seat_recline_normal", "Sit": "chair", "Empty": "door_open",
          "Fall": "personal_injury"}
 
 
