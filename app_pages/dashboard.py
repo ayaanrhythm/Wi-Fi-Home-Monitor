@@ -6,7 +6,7 @@ import streamlit as st
 
 import charts
 from ai_cards import summary_card
-from day_data import ICONS, alert_list
+from day_data import ICONS, alert_list, data_note, sensor_label
 
 
 def info_row(key, tone, icon, name, value):
@@ -203,10 +203,9 @@ with col_rules:
             ("fall", "green", "personal_injury", "Fall check", f"from {fall_conf:.0%}"),
             ("quiet", "green", "hourglass_empty", "Quiet check", f"after {hours:g} h"),
             ("hours", "green", "wb_sunny", "Waking hours", f"{day_start:02d}–{day_end:02d}"),
-            ("sensor", "violet", "wifi", "Sensor", "Simulated"),
+            ("sensor", "violet", "wifi", "Sensor", sensor_label()),
         ]
         for key, tone, icon, name, value in checks:
             info_row(key, tone, icon, name, value)
 
-st.caption("Simulated day: real model predictions on UT-HAR windows, "
-           "replayed on a scripted schedule. Not live CSI.")
+st.caption(data_note())

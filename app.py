@@ -14,7 +14,7 @@ import streamlit as st
 
 import styles
 from ai_cards import floating_chat
-from day_data import init_settings, load_day
+from day_data import init_settings, load_day, sensor_label
 
 st.set_page_config(page_title="Ripple", page_icon=":material/wifi_tethering:",
                    layout="wide")
@@ -38,7 +38,7 @@ with st.sidebar:
     day = st.date_input("Day", value=date.today(), key="day", persist_state="session")
     with st.container(key="who", gap=None):
         st.markdown(":violet[:material/account_circle:] **Caregiver view**")
-        st.caption("Simulated data, not live")
+        st.caption(f"{sensor_label()} data, not live")
 
 d = load_day(day)
 styles.inject(d.color)

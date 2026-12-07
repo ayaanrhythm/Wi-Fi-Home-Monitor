@@ -47,6 +47,15 @@ python agent.py "When was the fall?" # ask the AI about the log
 python predict.py                    # try the model on sample windows
 ```
 
+Replaying real ESP32 data (recorded, not live):
+
+```powershell
+python download_esp32.py             # MMU ESP32 dataset (~113 MB)
+python train_esp32.py                # train and test on unseen people (see RESULTS.md)
+python replay_esp32.py --day         # fill today with replayed ESP32 predictions
+python replay_esp32.py               # or stream one window every 10 s (Ctrl+C to stop)
+```
+
 Note: the 95.8% test accuracy is optimistic, since UT-HAR's test windows
 overlap its training windows.
 

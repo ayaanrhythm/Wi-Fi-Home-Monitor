@@ -14,10 +14,14 @@ DEEP_VIOLET = "#4A3FA8"
 
 # Fixed color per activity. Green, amber and red are left out on purpose: they
 # only mean status (OK / check in / possible fall), so Fall is the only red.
-ACTIVITY_COLORS = {"Walk": "#5B8CFF", "Run": "#22D3EE", "Stand up": "#A78BFA",
-                   "Sit down": "#E879F9", "Pick up": "#F9A8D4", "Lie down": "#94A3B8",
+# Jog, Stand, Bend down, Empty room, Resting and Movement come from the ESP32 replay.
+ACTIVITY_COLORS = {"Walk": "#5B8CFF", "Run": "#22D3EE", "Jog": "#38BDF8",
+                   "Stand up": "#A78BFA", "Stand": "#C4B5FD", "Sit down": "#E879F9",
+                   "Pick up": "#F9A8D4", "Bend down": "#F0ABFC", "Lie down": "#94A3B8",
+                   "Resting": "#64748B", "Movement": "#818CF8", "Empty room": "#475569",
                    "Fall": RED}
-ACTIVITY_ORDER = ["Walk", "Run", "Stand up", "Sit down", "Pick up", "Lie down", "Fall"]
+ACTIVITY_ORDER = ["Walk", "Run", "Jog", "Stand up", "Stand", "Sit down", "Pick up", "Bend down",
+                  "Lie down", "Resting", "Movement", "Empty room", "Fall"]
 
 
 def hour_of_day(t):

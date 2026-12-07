@@ -3,7 +3,7 @@
 import streamlit as st
 
 import agent
-from day_data import DEFAULTS
+from day_data import DEFAULTS, sensor_label
 
 
 def reset():
@@ -25,5 +25,5 @@ with st.container(key="card-rules"):
 with st.container(key="card-system"):
     st.subheader("System")
     ai = ":green[Key found]" if agent.has_key() else ":gray[No key in .env]"
-    st.markdown(":material/wifi: Sensor: :gray[Simulated data]")
+    st.markdown(f":material/wifi: Sensor: :gray[{sensor_label()} data]")
     st.markdown(f":material/auto_awesome: Gemini: {ai}")

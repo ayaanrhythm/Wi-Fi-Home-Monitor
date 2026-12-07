@@ -15,6 +15,12 @@ PHRASES = {
     "Lie down": "lying down",
     "Pick up": "picking things up",
     "Fall": "a possible fall",
+    "Jog": "jogging",
+    "Stand": "standing",
+    "Bend down": "bending down",
+    "Empty room": "nobody in the room",
+    "Resting": "resting",
+    "Movement": "movement",
 }
 
 

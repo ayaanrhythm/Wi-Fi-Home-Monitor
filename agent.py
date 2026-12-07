@@ -24,7 +24,7 @@ from datetime import date, datetime, time
 
 from dotenv import load_dotenv
 
-from activity_log import find_falls, find_inactivity, load_events
+from activity_log import find_falls, find_inactivity, get_source, load_events
 from summary import summarize_day
 
 load_dotenv()  # reads GEMINI_API_KEY (and optional GEMINI_MODEL) from .env
@@ -51,7 +51,8 @@ Rules:
 The day being looked at is {today}. Data exists for these days: {days}.
 Alert settings: inactivity alert after {hours} hours with no activity between
 {day_start}:00 and {day_end}:00, and falls count as confident at
-{fall_conf:.0%} confidence or more."""
+{fall_conf:.0%} confidence or more.
+Where the data comes from: {source} If asked, say this plainly."""
 
 
 @dataclass
@@ -179,8 +180,9 @@ def _run(events, settings, message, history=(), day=None):
     from google.genai import types
 
     days = sorted({f"{t:%Y-%m-%d}" for t in events["time"]})
+    source = get_source() or "a simulated day (UT-HAR windows on a scripted schedule), not live."
     system = SYSTEM_PROMPT.format(today=day or latest_day(events), days=", ".join(days) or "none",
-                                  **vars(settings))
+                                  source=source, **vars(settings))
     # 30 s limit per request, so a slow or overloaded model can't freeze the app
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"),
                           http_options=types.HttpOptions(timeout=30_000))

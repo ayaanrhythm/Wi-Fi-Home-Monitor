@@ -11,13 +11,28 @@ import streamlit as st
 
 import agent
 import charts
-from activity_log import DB_PATH, find_falls, find_inactivity, load_events
+from activity_log import DB_PATH, find_falls, find_inactivity, get_source, load_events
 
 DEFAULTS = {"hours": 2.0, "waking": (7, 22), "fall_conf": 0.5}
 
 ICONS = {"Walk": "directions_walk", "Run": "directions_run", "Stand up": "accessibility_new",
          "Sit down": "chair", "Pick up": "back_hand", "Lie down": "bed",
-         "Fall": "personal_injury"}
+         "Fall": "personal_injury", "Jog": "directions_run", "Stand": "man",
+         "Bend down": "accessibility", "Empty room": "door_open",
+         "Resting": "airline_seat_flat", "Movement": "sensors"}
+
+SIMULATED_NOTE = ("Simulated day: real model predictions on UT-HAR windows, "
+                  "replayed on a scripted schedule. Not live CSI.")
+
+
+def data_note():
+    """Where the logged events came from, as saved by the replay script."""
+    return get_source() or SIMULATED_NOTE
+
+
+def sensor_label():
+    """Short name of the data source for the Sensor tiles."""
+    return "Replayed CSI" if (get_source() or "").startswith("Replayed") else "Simulated"
 
 
 def init_settings():
