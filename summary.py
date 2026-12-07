@@ -24,6 +24,10 @@ PHRASES = {
 }
 
 
+# Not a sign that someone is up and about after a fall
+NOT_MOVING = {"Fall", "Empty room", "Resting"}
+
+
 def _duration(delta):
     minutes = round(delta.total_seconds() / 60)
     hours, minutes = divmod(minutes, 60)
@@ -45,9 +49,13 @@ def summarize_day(events, gaps, falls):
             return "No activity was detected at all on this day."
         return "There is no data for this day."
 
-    first, last = events["time"].min(), events["time"].max()
-    parts = [f"Activity was first detected at {first:%H:%M} "
-             f"and last at {last:%H:%M}, with {len(events)} detections in total."]
+    moving = events[~events["activity"].isin(NOT_MOVING)]
+    if moving.empty:
+        parts = [f"There were {len(events)} detections, but none of them was movement."]
+    else:
+        first, last = moving["time"].min(), moving["time"].max()
+        parts = [f"Movement started at {first:%H:%M} and was last seen at {last:%H:%M}, "
+                 f"across {len(events)} detections."]
 
     counts = events.loc[events["activity"] != "Fall", "activity"].value_counts()
     if not counts.empty:
@@ -59,14 +67,30 @@ def summarize_day(events, gaps, falls):
         parts.append(f"It was quiet from {start:%H:%M} to {end:%H:%M} "
                      f"({_duration(end - start)}) with no movement detected.")
 
+    # A fall followed by more falls reads as one episode; describe it once,
+    # then say when ordinary movement came back.
+    episodes = []
     for _, fall in falls.iterrows():
-        sure = "" if fall["confident"] else ", but the system was not very sure"
-        sentence = f"A possible fall was detected at {fall['time']:%H:%M}{sure}."
-        after = events[events["time"] > fall["time"]]
+        if episodes and not (moving["time"].between(episodes[-1][-1]["time"], fall["time"],
+                                                     inclusive="neither")).any():
+            episodes[-1].append(fall)
+        else:
+            episodes.append([fall])
+    for episode in episodes:
+        times = [f"{f['time']:%H:%M}" for f in episode]
+        sure = "" if any(f["confident"] for f in episode) else ", though with low confidence"
+        if len(times) == 1:
+            sentence = f"A possible fall was detected at {times[0]}{sure}."
+        else:
+            sentence = (f"Possible falls were detected at {', '.join(times[:-1])} "
+                        f"and {times[-1]}{sure}.")
+        last = episode[-1]["time"]
+        after = moving[moving["time"] > last]
         if not after.empty:
             nxt = after.iloc[0]
-            sentence += (f" Movement ({PHRASES.get(nxt['activity'], nxt['activity'].lower())})"
-                         f" was seen again {_duration(nxt['time'] - fall['time'])} later.")
+            phrase = PHRASES.get(nxt["activity"], nxt["activity"].lower())
+            sentence += (f" Normal movement ({phrase}) resumed "
+                         f"{_duration(nxt['time'] - last)} later.")
         else:
             sentence += " No movement has been detected since."
         parts.append(sentence)

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Home page hero: the living-room photo replays the chosen day.
+   The lamps already in the photo follow the clock, a WiFi signal line shows
+   how much movement there was (never where), and each possible fall pauses
+   the replay with an alert. Filled in by hero_room.py. */
+:root{--line:#1E2026;--text:#ECEAE4;--accent:#D9BC8C;--red:#FF6B6B;--orange:#F2A65A}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:transparent;color:var(--text);font-family:Geist,system-ui,sans-serif;overflow:hidden}
+
+/* color-scheme is set here, not on :root: on the frame's root it makes the browser
+   paint an opaque box behind the rounded corners */
+.hero{position:relative;height:100vh;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#050506;perspective:1400px;isolation:isolate;color-scheme:dark}
+.stage{position:absolute;inset:-2.5%;opacity:0;transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .6s ease}
+.stage.ready{opacity:1}
+.stage svg,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage canvas{pointer-events:none}
+#img{transition:filter .5s linear}
+.blend-screen{mix-blend-mode:screen}
+.blend-mult{mix-blend-mode:multiply}
+
+.scrim{position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(90deg,rgba(7,8,10,.78) 0%,rgba(7,8,10,.42) 28%,rgba(7,8,10,0) 54%),
+  linear-gradient(180deg,rgba(7,8,10,.45) 0%,rgba(7,8,10,0) 24%,rgba(7,8,10,0) 68%,rgba(7,8,10,.7) 100%)}
+.vignette{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;
+  background:radial-gradient(115% 95% at 50% 45%,rgba(255,64,54,0) 55%,rgba(255,64,54,.28) 100%)}
+.hero.falling .vignette{opacity:1;animation:alarm 1.1s ease-in-out infinite}
+@keyframes alarm{0%,100%{opacity:.5}50%{opacity:1}}
+
+.ui{position:absolute;pointer-events:none;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.tl{left:40px;top:34px;max-width:50%}
+.eyebrow{font-size:11.5px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:#A9A49A;font-variant-numeric:tabular-nums}
+.greet{font-size:17px;color:#CFCBC2;margin-top:12px}
+.title{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:clamp(44px,5vw,60px);line-height:1;margin:10px 0 0;letter-spacing:-.01em;text-wrap:balance}
+.title em{color:var(--accent);font-style:italic;transition:color .4s}
+.title.k-fall em{color:#FF8A80}.title.k-quiet em{color:var(--orange)}
+.sub{margin-top:14px;font-size:15px;line-height:1.55;color:#C9C4B9;max-width:390px}
+.swap{animation:swap .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes swap{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.tr{right:26px;top:26px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:7px 13px;border-radius:999px;background:rgba(10,11,13,.62);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.dot.ping{animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,107,107,.55)}80%,100%{box-shadow:0 0 0 9px rgba(255,107,107,0)}}
+.honest{font-size:11.5px;color:#9C978D;background:rgba(10,11,13,.5);padding:4px 10px;border-radius:999px}
+.feed{display:flex;flex-direction:column;gap:6px;margin-top:10px;align-items:flex-end}
+.card{display:flex;align-items:center;gap:10px;width:236px;padding:9px 12px;border-radius:12px;background:rgba(10,11,13,.6);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px);font-size:13px;color:#DAD5CB}
+.card time{font-variant-numeric:tabular-nums;color:#9C978D;flex:none}
+.card .d{flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.card .x{margin-left:auto;font-size:11.5px;color:#8C8A86}
+.card.rest .d{background:#77746F}
+.card.fall{border-color:rgba(255,107,107,.45);background:rgba(42,12,12,.62)}.card.fall .d{background:var(--red)}
+.card.quiet{border-color:rgba(242,166,90,.35)}.card.quiet .d{background:var(--orange)}
+.card.new{animation:cardin .45s cubic-bezier(.2,.8,.2,1)}
+.card:nth-child(2){opacity:.8}.card:nth-child(3){opacity:.55}
+@keyframes cardin{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+
+.alert{position:absolute;left:50%;bottom:180px;z-index:4;display:flex;align-items:center;gap:14px;padding:13px 16px 13px 18px;border-radius:16px;
+  background:rgba(30,10,10,.8);border:1px solid rgba(255,107,107,.5);backdrop-filter:blur(12px);box-shadow:0 18px 50px rgba(0,0,0,.5);
+  opacity:0;transform:translate(-50%,16px) scale(.98);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none;white-space:nowrap}
+.hero.falling .alert{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.alert b{font-weight:500;color:#FFE3DF;font-size:15px}
+.alert span.m{color:#E2B9B3;font-size:13px}
+.alert button{font:500 13px Geist,system-ui,sans-serif;color:#2A0D0B;background:#FFB4AB;border:0;border-radius:10px;padding:8px 12px;cursor:pointer}
+.alert button:hover{background:#FFC7C0}
+.alert button:focus-visible{outline:2px solid #FFB4AB;outline-offset:3px}
+
+.bar{position:absolute;left:18px;right:18px;bottom:16px;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 10px;border-radius:16px;background:rgba(10,11,13,.7);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(12px)}
+.play{flex:none;display:inline-flex;align-items:center;gap:8px;font:500 13px Geist,system-ui,sans-serif;color:#15120D;background:linear-gradient(180deg,#E6CDA2,#CDAE7B);border:0;border-radius:11px;padding:9px 14px;cursor:pointer;transition:filter .2s,transform .15s;min-height:38px}
+.play:hover{filter:brightness(1.06)}.play:active{transform:scale(.97)}
+.play:disabled{opacity:.45;cursor:default;filter:none}
+.play svg{width:12px;height:12px}
+.play:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hr{flex:none;min-width:52px;font:500 15px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#F3E6CF}
+.track{position:relative;flex:1;height:38px}
+.hist{position:absolute;left:9px;right:9px;bottom:13px;height:22px;display:flex;align-items:flex-end;gap:3px}
+.hist i{flex:1;border-radius:2px 2px 0 0;background:rgba(217,188,140,.3);min-height:2px;transition:background .3s}
+.hist i.q{background:transparent;border-bottom:2px solid rgba(242,166,90,.7)}
+.hist i.f{background:rgba(255,107,107,.85)}
+.hist i.cur{background:rgba(243,230,207,.9)}.hist i.f.cur{background:#FF8A80}
+input[type=range]{position:absolute;left:0;right:0;bottom:0;width:100%;margin:0;height:14px;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p,80%),rgba(255,255,255,.14) var(--p,80%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7.5px;border-radius:50%;background:#F3E6CF;border:3px solid #15120D;box-shadow:0 0 0 1px rgba(217,188,140,.7),0 2px 10px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.14)}
+input[type=range]::-moz-range-progress{height:3px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#F3E6CF;border:3px solid #15120D}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:4px}
+input[type=range]:disabled{cursor:default;opacity:.5}
+.note{flex:none;min-width:150px;text-align:right;font-size:13.5px;color:#A9A49A;font-variant-numeric:tabular-nums}
+
+@media (max-width:760px){
+  .feed,.note{display:none}
+  .tl{left:20px;top:20px;max-width:85%}
+  .title{font-size:38px}
+  .alert{white-space:normal;width:calc(100% - 36px);bottom:96px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section class="hero" id="hero" aria-label="Living room view of the chosen day">
+  <div class="stage" id="stage">
+    <svg id="svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="gLamp"><stop offset="0" stop-color="#FFE2B0" stop-opacity="1"/><stop offset=".3" stop-color="#FFC27A" stop-opacity=".45"/><stop offset="1" stop-color="#FFB869" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gBloom"><stop offset="0" stop-color="#FFC98A" stop-opacity=".5"/><stop offset="1" stop-color="#FFB869" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gOff"><stop offset="0" stop-color="#17120D" stop-opacity="1"/><stop offset=".55" stop-color="#17120D" stop-opacity=".7"/><stop offset="1" stop-color="#17120D" stop-opacity="0"/></radialGradient>
+      </defs>
+      <image id="img" x="0" y="0" preserveAspectRatio="none"/>
+      <g id="lampsOff" class="blend-mult"></g>
+      <rect id="dark" class="blend-mult" fill="#0B0F1A" opacity="0"/>
+      <g id="bloom" class="blend-screen"></g>
+      <g id="lamps" class="blend-screen"></g>
+    </svg>
+    <canvas id="wave"></canvas>
+  </div>
+  <div class="scrim"></div>
+  <div class="vignette"></div>
+  <div class="ui tl" id="uiL">
+    <div class="eyebrow" id="eyebrow"></div>
+    <div class="greet" id="greet"></div>
+    <h1 class="title" id="title" aria-live="polite"></h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="ui tr" id="uiR">
+    <span class="pill"><span class="dot" id="pillDot"></span><span id="pillText"></span></span>
+    <span class="honest" id="honest"></span>
+    <div class="feed" id="feed" aria-label="Latest activity"></div>
+  </div>
+  <div class="alert" id="alert" role="alert">
+    <span class="dot ping"></span>
+    <div><b id="alertTitle"></b><br><span class="m" id="alertMsg"></span></div>
+    <button id="alertBtn" type="button">Continue</button>
+  </div>
+  <div class="bar">
+    <button class="play" id="play" type="button" aria-label="Replay the day"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="playIcon" d="M2 1.2v9.6L10.6 6z" fill="currentColor"/></svg><span id="playText">Replay day</span></button>
+    <span class="hr" id="hr"></span>
+    <div class="track">
+      <div class="hist" id="hist"></div>
+      <input id="slider" type="range" min="0" max="1439" step="5" aria-label="Time of day">
+    </div>
+    <span class="note" id="note"></span>
+  </div>
+</section>
+
+<script>
+{
+const C=__CONFIG__;
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// how lively the signal looks for each logged activity, and its everyday name
+const ENERGY={Walk:.8,Jog:1,Run:1,'Bend down':.6,Stand:.4,'Stand up':.5,'Sit down':.5,'Lie down':.4,'Pick up':.5,Movement:.6,Resting:.08,'Empty room':0,Fall:1};
+const NAME={Walk:'Walking',Jog:'Jogging',Run:'Running','Bend down':'Bending down',Stand:'Standing','Stand up':'Standing up','Sit down':'Sitting down','Lie down':'Lying down','Pick up':'Picking something up',Movement:'Moving',Resting:'Resting','Empty room':'Room empty',Fall:'Possible fall'};
+const STILL=new Set(['Resting','Empty room']);
+const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0');
+const dur=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h?(r?`${h} h ${r} min`:`${h} h`):`${r} min`;};
+
+const ev=C.events.map(([t,a,c])=>{const [h,m]=t.split(':').map(Number);return{t:h*60+m,a,c,fall:a==='Fall'&&c>=C.fallConf};}).sort((x,y)=>x.t-y.t);
+const moving=ev.filter(e=>!STILL.has(e.a));
+const W0=C.waking[0]*60,W1=C.waking[1]*60;
+// quiet spells come from the same alert rule as the rest of the app
+const quiet=C.gaps.map(([a,b])=>({from:a,to:b,at:a+C.quietH*60})).filter(g=>g.at<=g.to);
+const items=[...ev.map(e=>{const lowFall=e.a==='Fall'&&!e.fall;
+    return{t:e.t,kind:e.fall?'fall':lowFall?'quiet':STILL.has(e.a)?'rest':'move',label:lowFall?'Possible fall?':(NAME[e.a]||e.a),x:e.a==='Fall'?Math.round(e.c*100)+'%':''};}),
+  ...quiet.map(g=>({t:g.at,kind:'quiet',label:`No movement for ${dur(g.at-g.from)}`,x:''}))].sort((a,b)=>a.t-b.t);
+const lastMove=moving.length?moving[moving.length-1].t:20*60;
+
+// hourly bars under the slider
+const counts=Array(24).fill(0);moving.forEach(e=>counts[Math.floor(e.t/60)]++);
+const fallH=new Set(ev.filter(e=>e.fall).map(e=>Math.floor(e.t/60)));
+counts.forEach((c,h)=>{const i=document.createElement('i');i.style.height=(c?20+Math.min(c,5)*16:6)+'%';
+  if(fallH.has(h))i.className='f';else if(!c&&h>=C.waking[0]&&h<C.waking[1]&&ev.length)i.className='q';$('hist').appendChild(i);});
+
+// the photo and the lamps that are already in it
+const svg=$('svg');svg.setAttribute('viewBox',C.view.join(' '));
+const img=$('img');
+// show the room only once the photo is in, so the lamp glows never float on black
+const ready=()=>$('stage').classList.add('ready');img.addEventListener('load',ready);setTimeout(ready,4000);
+img.setAttribute('href',C.src);img.setAttribute('width',C.w);img.setAttribute('height',C.h);
+const dk=$('dark');dk.setAttribute('width',C.w);dk.setAttribute('height',C.h);
+C.lamps.forEach(([x,y,r])=>{
+  el('ellipse',{cx:x,cy:y,rx:r*.55,ry:r*.5,fill:'url(#gOff)'},$('lampsOff'));
+  el('ellipse',{cx:x,cy:y+r*.25,rx:r*2.2,ry:r*1.8,fill:'url(#gBloom)'},$('bloom'));
+  el('ellipse',{cx:x,cy:y,rx:r,ry:r*.9,fill:'url(#gLamp)'},$('lamps'));
+});
+
+// 0 = lamps off, 1 = lamps on for the evening
+function lampLevel(h){
+  if(h<5)return 0;if(h<6)return (h-5)*.45;if(h<7.5)return .45-(h-6)*.25;if(h<16)return .08;
+  if(h<18)return .08+(h-16)/2*.92;if(h<22.5)return 1;if(h<23.2)return 1-(h-22.5)/.7;return 0;}
+
+function stateAt(t){
+  let last=null,lastMv=null,lastFall=null;
+  for(const e of ev){if(e.t>t)break;last=e;if(!STILL.has(e.a))lastMv=e;if(e.fall)lastFall=e;}
+  if(lastFall&&t-lastFall.t<20)return{k:'fall',title:'Possible fall',em:'at '+hm(lastFall.t),sub:`The model was ${Math.round(lastFall.c*100)}% sure. La Casa would alert you straight away.`};
+  const g=quiet.find(g=>t>=g.at&&t<g.to);
+  if(g)return{k:'quiet',title:'No movement',em:'since '+hm(g.from),sub:`Quiet for ${dur(t-g.from)}. A quick call is a good idea.`};
+  if(last&&t-last.t<=25){const still=STILL.has(last.a),low=last.a==='Fall'&&!last.fall;
+    return{k:low?'quiet':still?'rest':'move',title:low?'Possible fall?':(NAME[last.a]||last.a),em:'at '+hm(last.t),
+      sub:low?`Only ${Math.round(last.c*100)}% sure, so it is worth a look.`:still?'The room is still.':'The WiFi signal changes as someone moves.'};}
+  if(t<W0||t>=W1)return{k:'night',title:'All quiet',em:'overnight',sub:'Outside waking hours, stillness counts as sleep.'};
+  if(lastMv)return{k:'idle',title:'Quiet',em:'since '+hm(lastMv.t),sub:'No movement detected for now.'};
+  return{k:'idle',title:'Morning',em:'no movement yet',sub:'Waiting for the first movement of the day.'};
+}
+function energyAt(t){let e=0;for(const x of ev){if(x.t>t)break;const v=(x.a==='Fall'?1:(ENERGY[x.a]??.5))*Math.exp(-(t-x.t)/14);if(v>e)e=v;}return e;}
+
+let T=lastMove,mode='idle',burst=0,fallRed=false,lastKey='',lastFeed='';
+function setText(s){
+  const key=s.title+s.em+s.k;
+  if(key!==lastKey){lastKey=key;const ti=$('title');
+    ti.className='title k-'+s.k;ti.innerHTML=`${esc(s.title)}${s.em?` <em>${esc(s.em)}</em>`:''}`;
+    $('sub').textContent=s.sub;for(const n of [ti,$('sub')]){n.classList.remove('swap');void n.offsetWidth;n.classList.add('swap');}}
+  $('eyebrow').textContent=(mode==='idle'?'Replayed day · ':'Replaying · ')+C.date;
+  $('greet').textContent=mode==='idle'?C.greet:'';$('greet').style.display=mode==='idle'&&C.greet?'':'none';
+}
+function render(t){
+  const h=t/60;
+  $('slider').value=t;$('slider').style.setProperty('--p',(t/1439*100)+'%');
+  $('hr').textContent=hm(t);
+  [...$('hist').children].forEach((i,j)=>i.classList.toggle('cur',j===Math.floor(h)));
+  // gentle relighting: the photo stays as it is in the evening, lamps dim by day, the room darkens at night
+  const L=lampLevel(h),day=Math.max(0,Math.sin((h-6)/12*Math.PI)),f=$('hero').classList.contains('falling');
+  const b=(1-.38*(1-L)*(1-day))*(f?.9:1),s=(1-.1*day*(1-L)-.18*(1-L)*(1-day))*(f?.8:1);
+  img.style.filter=`brightness(${b.toFixed(3)}) saturate(${s.toFixed(3)})`;
+  $("lamps").setAttribute("opacity",(L*.4).toFixed(3));
+  $('bloom').setAttribute('opacity',(L*.22).toFixed(3));
+  $('lampsOff').setAttribute('opacity',((1-L)*(.36+.26*(1-day))).toFixed(3));
+  dk.setAttribute('opacity',((1-L)*(1-day)*.12).toFixed(3));
+  setText(mode==='idle'?C.idle:stateAt(t));
+  fallRed=ev.length>0&&stateAt(t).k==='fall';
+  const n=moving.filter(e=>e.t<=t).length;
+  $('note').textContent=mode==='idle'?`${moving.length} with movement`:`${n} with movement so far`;
+  $('note').style.color=fallRed&&mode!=='idle'?'#FF8A80':'#A9A49A';
+  const shown=items.filter(i=>i.t<=t).slice(-3).reverse();
+  const fk=shown.map(i=>i.t+i.kind).join('|');
+  if(fk!==lastFeed){const prevTop=lastFeed.split('|')[0];lastFeed=fk;
+    $('feed').innerHTML=shown.map((i,j)=>`<div class="card ${i.kind}${j===0&&(i.t+i.kind)!==prevTop?' new':''}"><span class="d"></span><time>${hm(i.t)}</time><span>${esc(i.label)}</span>${i.x?`<span class="x">${esc(i.x)}</span>`:''}</div>`).join('');}
+}
+
+// replay: about 26 seconds from 06:00 to 23:30, stopping on each possible fall
+const RATE=40/1000;
+let paused=0;
+function setPlay(on){$('playText').textContent=on?'Stop':'Replay day';$('playIcon').setAttribute('d',on?'M2 1.5h3v9H2zM7 1.5h3v9H7z':'M2 1.2v9.6L10.6 6z');}
+function startReplay(){mode='replay';T=360;burst=0;setPlay(true);render(T);}
+function stopReplay(toIdle){if(mode!=='replay')return;mode=toIdle?'idle':'scrub';$('hero').classList.remove('falling');paused=0;setPlay(false);if(toIdle)T=lastMove;render(T);}
+$('play').addEventListener('click',()=>mode==='replay'?stopReplay(true):startReplay());
+$('alertBtn').addEventListener('click',()=>{paused=0;$('hero').classList.remove('falling');});
+$('slider').addEventListener('input',e=>{if(mode==='replay')stopReplay(false);mode='scrub';T=+e.target.value;burst=0;$('hero').classList.remove('falling');render(T);});
+function onFall(e){
+  burst=1;paused=performance.now()+3000;$('hero').classList.add('falling');
+  $('alertTitle').textContent=`Possible fall at ${hm(e.t)}`;
+  $('alertMsg').textContent=`Model ${Math.round(e.c*100)}% sure. La Casa would alert you now.`;
+}
+
+// the WiFi signal line: calm when still, busy with movement, a sharp burst for a fall
+const cv=$('wave'),ctx=cv.getContext('2d');
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);}
+const ro=new ResizeObserver(size);ro.observe(cv);
+let ph=0,A=0;
+function drawWave(dt){
+  const Wd=cv.clientWidth,Hd=cv.clientHeight;if(!Wd)return;
+  ctx.clearRect(0,0,Wd,Hd);
+  const base=Hd*.975-112,maxA=Math.min(32,Hd*.05);
+  A+=(energyAt(T)-A)*Math.min(1,dt*3);
+  const amp=maxA*A,col=fallRed?'255,120,110':'236,216,178';
+  const g=ctx.createLinearGradient(0,0,Wd,0);
+  g.addColorStop(0,`rgba(${col},0)`);g.addColorStop(.12,`rgba(${col},${.3+.5*A})`);g.addColorStop(.88,`rgba(${col},${.3+.5*A})`);g.addColorStop(1,`rgba(${col},0)`);
+  ctx.beginPath();
+  for(let x=0;x<=Wd;x+=3){
+    const env=Math.pow(Math.sin(Math.PI*x/Wd),.8);
+    let y=amp*(.55*Math.sin(x*.018-ph*3.1)+.3*Math.sin(x*.043+ph*4.6)+.15*Math.sin(x*.097-ph*7.2))+1.1*Math.sin(x*.021+ph*1.2);
+    if(burst>.01){const k=Math.exp(-(((x-Wd*.5)/(Wd*.16))**2));y+=burst*maxA*2.2*k*Math.sin(x*.19+ph*24)*(.6+.4*Math.sin(x*.05));}
+    y=base+env*y;x?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  }
+  ctx.strokeStyle=g;ctx.lineWidth=2;ctx.shadowColor=`rgba(${col},.8)`;ctx.shadowBlur=14;ctx.stroke();
+  ctx.shadowBlur=0;ctx.lineWidth=1.1;ctx.stroke();
+  ctx.font='500 11px Geist,system-ui,sans-serif';ctx.fillStyle='rgba(222,216,204,.5)';
+  ctx.fillText('WiFi signal',Wd*.06,base-20);
+}
+
+let last=performance.now();
+function tick(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;ph+=dt;
+  if(mode==='replay'){
+    if(paused){if(now>=paused||!$('hero').classList.contains('falling')){paused=0;$('hero').classList.remove('falling');}}
+    else{const prev=T;T=Math.min(1410,T+dt*1000*RATE);
+      const hit=ev.find(e=>e.fall&&e.t>prev&&e.t<=T);if(hit){T=hit.t;onFall(hit);}
+      if(T>=1410)stopReplay(true);}
+    render(T);
+  }
+  burst*=Math.exp(-dt/1.4);
+  drawWave(dt);
+  if(!reduce)requestAnimationFrame(tick);
+}
+
+// look around: a gentle tilt toward the mouse
+const hero=$('hero'),stage=$('stage');
+if(!reduce){
+  hero.addEventListener('mousemove',e=>{const r=hero.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+    stage.style.transform=`rotateY(${x*2.4}deg) rotateX(${-y*1.8}deg) translate3d(${-x*10}px,${-y*7}px,0)`;
+    for(const id of ['uiL','uiR'])$(id).style.transform=`translate3d(${x*6}px,${y*4}px,0)`;});
+  hero.addEventListener('mouseleave',()=>{stage.style.transform='';for(const id of ['uiL','uiR'])$(id).style.transform='';});
+}
+
+$('pillText').textContent=C.idle.pill;
+$('pillDot').style.background=C.idle.dot;if(C.idle.k==='fall')$('pillDot').classList.add('ping');
+$('honest').textContent=C.honest;
+if(!ev.length){$('play').disabled=true;$('slider').disabled=true;}
+// screenshots only: ?t=HH:MM jumps the replay to that time
+const q=new URLSearchParams(location.search);
+if(q.has('t')){const [a,b]=q.get('t').split(':').map(Number);mode='scrub';T=a*60+b;}
+size();render(T);
+requestAnimationFrame(tick);
+if(reduce)tick(performance.now());
+}
+</script>
+</body>
+</html>

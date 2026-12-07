@@ -9,6 +9,7 @@ import streamlit as st
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 import charts
+import ui
 from predict import MODEL_PATH, load_model
 from train import DATA_DIR, extract_features, load_split
 
@@ -32,8 +33,7 @@ def evaluate(model_saved_at):
     return out
 
 
-st.title("Models")
-st.caption("How well the activity model works, and where it doesn't.")
+ui.page_head("Under the hood", "Models", "How well the activity model works, and where it doesn't.")
 
 if not MODEL_PATH.exists():
     st.warning("No trained model yet. Run `train.py` first.")
@@ -45,9 +45,9 @@ if not (DATA_DIR / "data" / "X_test.csv").exists():
 m = evaluate(MODEL_PATH.stat().st_mtime)
 
 with st.container(key="card-model"):
-    st.subheader("UT-HAR activity model")
-    st.markdown(f":gray[Random forest with {m['trees']} trees. "
-                f"Trained on {m['n_train']:,} windows of {len(m['names'])} activities.]")
+    ui.card_head("UT-HAR activity model", symbol="model_training",
+                 sub=f"Random forest with {m['trees']} trees. Trained on {m['n_train']:,} "
+                     f"windows of {len(m['names'])} activities.")
     with st.container(horizontal=True, gap="large"):
         st.metric("Test accuracy", f"{m['test']:.1%}", help=f"{m['n_test']} windows", width="content")
         st.metric("Validation accuracy", f"{m['val']:.1%}", help=f"{m['n_val']} windows", width="content")
@@ -55,7 +55,7 @@ with st.container(key="card-model"):
                   help="The score to beat on the test windows")
 
 with st.container(key="card-limits"):
-    st.subheader(":orange[:material/warning:] Limitations")
+    ui.card_head("Limitations", symbol="warning", sub="Read these before trusting the numbers")
     st.markdown("""
 - **The accuracy is optimistic.** UT-HAR's test windows overlap its training windows,
   so the model has partly seen them before. Expect less on new people and rooms.
@@ -69,8 +69,8 @@ with st.container(key="card-limits"):
 """)
 
 with st.container(key="card-confusion"):
-    st.subheader("Confusion matrix")
-    st.caption(f"{m['n_test']} test windows. The diagonal is correct, everything else is a mistake.")
+    ui.card_head("Confusion matrix",
+                 sub=f"{m['n_test']} test windows. The diagonal is correct, everything else is a mistake.")
     rows = m["cm"].sum(axis=1)
     table = pd.DataFrame([
         {"true": t, "predicted": p, "n": int(m["cm"][i, j]),
@@ -79,7 +79,7 @@ with st.container(key="card-confusion"):
     st.altair_chart(charts.confusion(table), alt="True activity against the model's prediction")
 
 with st.container(key="card-classes"):
-    st.subheader("Per activity")
+    ui.card_head("Per activity", sub="Recall and precision on the test windows")
     percent = st.column_config.ProgressColumn(format="%d%%", min_value=0, max_value=100)
     st.dataframe(pd.DataFrame({
         "Activity": m["names"], "Test windows": m["support"],

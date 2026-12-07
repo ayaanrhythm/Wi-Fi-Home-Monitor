@@ -3,10 +3,11 @@
 import streamlit as st
 
 import agent
+import ui
 from summary import summarize_day
 
 AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
-SUGGESTIONS = ["Any falls today?", "When was it quiet?", "Summarize the afternoon"]
+SUGGESTIONS = ["Any falls today?", "When was it quiet?", "How was the afternoon?"]
 
 
 def summary_card(d):
@@ -17,17 +18,19 @@ def summary_card(d):
     """
     key = (str(d.day), d.hours, d.day_start, d.day_end, d.fall_conf, len(d.events))
     with st.container(key="card-summary"):
-        st.subheader(":violet[:material/auto_awesome:] Daily summary")
         saved = st.session_state.get("ai_summary")
+        used_ai = bool(saved and saved[0] == key and saved[2])
+        ui.card_head("Daily summary", symbol="notes",
+                     sub="Written by Gemini from the log" if used_ai else "Plain-language recap of the log")
         if saved and saved[0] == key:
-            _, text, used_ai = saved
-            st.write(text)  # on failure this is the plain summary plus the reason
-            if used_ai:
-                st.caption("Written by Gemini from the activity log.")
+            text = saved[1]  # on failure this is the plain summary plus the reason
         else:
-            st.write(summarize_day(d.day_events, d.gaps, d.falls))
+            text = summarize_day(d.day_events, d.gaps, d.falls)
+        with st.container(key="prose-summary"):
+            st.markdown(text)
         if not d.day_events.empty:
-            if st.button("AI summary", icon=":material/auto_awesome:",
+            if st.button("Rewrite with AI" if not used_ai else "Rewrite again",
+                         icon=":material/auto_awesome:",
                          disabled=not agent.has_key(),
                          help=None if agent.has_key() else "Add GEMINI_API_KEY to .env"):
                 with st.spinner("Asking Gemini..."):
@@ -71,7 +74,8 @@ def _chat(d, key, scroll_height=None):
 def chat_card(d):
     """The full chat on the Assistant page."""
     with st.container(key="card-ask"):
-        st.subheader(":violet[:material/forum:] Ask about the log")
+        ui.card_head("Ask about the log", symbol="forum",
+                     sub="Answers come only from the recorded events")
         _chat(d, "ask")
 
 
@@ -85,5 +89,6 @@ def floating_chat(d):
         with st.popover(":material/chat:", type="primary", key="fab-popover",
                         help="Ask the assistant"):
             with st.container(key="fab-body", width=360):
-                st.markdown("**:violet[:material/auto_awesome:] Ask Ripple**")
+                ui.card_head("Ask La Casa", symbol="auto_awesome",
+                             sub="Questions about the activity log")
                 _chat(d, "fab", scroll_height=220)
