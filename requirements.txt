@@ -7,3 +7,6 @@ pyserial
 gdown
 google-genai
 python-dotenv
+h5py
+kaggle
+six

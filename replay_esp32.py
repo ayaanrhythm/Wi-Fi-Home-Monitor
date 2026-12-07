@@ -1,0 +1,186 @@
+"""Replay recorded WiFi CSI through the models into the activity log.
+
+This is a stand-in for a live ESP32 feed. Recorded CSI clips are run
+through the trained models now, and the *predicted* result is logged to
+data/activity_log.db. The dashboard and the AI agent read that log as
+usual. The log is marked as replayed, and the dashboard says so.
+
+Only clips the models never trained on are replayed:
+  - activities: MMU ESP32 dataset, volunteers 7 and 8 (esp32_model)
+  - falls: CSI-Bench ESP32 fall clips, people U19 and U21 (fall_model)
+  - empty room / resting: CSI-Bench home E09, smart-home WiFi devices,
+    not ESP32 (presence_model)
+A fall clip predicted as no fall is logged as "Movement". A presence clip
+is logged as "Empty room" or "Resting" (someone there but still).
+Without the CSI-Bench data (download_csibench.py, needs a Kaggle token)
+the fall and presence steps are skipped.
+
+Two modes:
+    python replay_esp32.py             # live: one clip every 10 s, logged at the current time
+    python replay_esp32.py --every 3   # live, faster
+    python replay_esp32.py --day       # fill today with a scripted day at once
+
+Live mode keeps adding to the log until you press Ctrl+C. Refresh the
+dashboard to see new events. --day starts from an empty log.
+
+Run train_esp32.py (and train_csibench.py) first.
+"""
+
+import argparse
+import time
+from datetime import datetime, timedelta
+
+import joblib
+import numpy as np
+
+from activity_log import DB_PATH, connect, log_event, set_source
+from train_esp32 import MODEL_PATH, extract_esp32_features, load_all
+
+# A daily routine as (time, kind, true label). kind is "act" (activity),
+# "fall" (Fall / Nonfall) or "room" (Empty / Person). The afternoon nap
+# (13:10 to 16:20, only "Resting") triggers the inactivity alert.
+ROUTINE = [
+    ("06:30", "room", "Person"),
+    ("07:05", "act", "Stand"), ("07:07", "act", "Walk"), ("07:30", "act", "Bend down"),
+    ("07:32", "act", "Walk"), ("07:50", "act", "Sit down"), ("08:20", "act", "Stand"),
+    ("08:22", "act", "Walk"), ("09:00", "act", "Jog"), ("09:30", "act", "Walk"),
+    ("09:40", "room", "Empty"), ("10:10", "room", "Empty"),  # out for a walk
+    ("10:40", "act", "Walk"), ("10:42", "act", "Sit down"), ("11:15", "act", "Bend down"),
+    ("11:17", "act", "Walk"), ("11:45", "fall", "Nonfall"), ("12:00", "act", "Sit down"),
+    ("12:40", "act", "Stand"), ("12:42", "act", "Walk"), ("13:10", "act", "Sit down"),
+    ("13:40", "room", "Person"), ("14:30", "room", "Person"), ("15:30", "room", "Person"),
+    ("16:20", "act", "Stand"), ("16:22", "act", "Walk"), ("17:00", "act", "Bend down"),
+    ("17:02", "act", "Walk"), ("18:00", "act", "Sit down"), ("18:45", "act", "Stand"),
+    ("18:47", "act", "Walk"), ("19:10", "fall", "Nonfall"), ("19:30", "fall", "Fall"),
+    ("19:40", "act", "Stand"), ("19:42", "act", "Walk"), ("20:00", "act", "Sit down"),
+    ("21:30", "act", "Stand"), ("21:32", "act", "Walk"), ("21:50", "act", "Sit down"),
+    ("23:00", "room", "Person"),
+]
+
+
+class Source:
+    """One model plus the held-out clips it replays."""
+
+    def __init__(self, bundle, clips, labels, features, log_names):
+        self.bundle, self.clips, self.labels = bundle, clips, np.asarray(labels)
+        self.features, self.log_names = features, log_names
+
+    def run(self, rng, true_label):
+        """Pick a clip with this true label; return (logged name, confidence)."""
+        clip = self.clips[rng.choice(np.flatnonzero(self.labels == true_label))]
+        probs = self.bundle["model"].predict_proba(self.features(clip))[0]
+        best = probs.argmax()
+        name = self.bundle["class_names"][self.bundle["model"].classes_[best]]
+        return self.log_names.get(name, name), float(probs[best])
+
+
+def load_sources():
+    # joblib uses pickle: only load models you trained yourself
+    bundle = joblib.load(MODEL_PATH)
+    X, meta = load_all()
+    subj, act = meta[:, 1], meta[:, 2]
+    keep = np.isin(act, list(bundle["class_map"])) & ~np.isin(subj, bundle["train_subjects"])
+    sources = {"act": Source(bundle, X[keep], [bundle["class_map"][a] for a in act[keep]],
+                             extract_esp32_features, {})}
+    try:
+        import train_csibench as cb
+        fall = joblib.load(cb.FALL_MODEL)
+        Xf, mf = cb.load_fall()
+        held = mf["user"].isin(fall["replay_users"]).to_numpy()
+        sources["fall"] = Source(fall, Xf[held], mf["label"][held],
+                                 lambda c: cb.fall_features(c)[None],
+                                 {"Nonfall": "Movement"})
+        room = joblib.load(cb.PRESENCE_MODEL)
+        clips, mp = cb.load_presence()
+        held = (mp["environment"] == "E09").to_numpy()
+        sources["room"] = Source(room, [c for c, h in zip(clips, held) if h],
+                                 np.where(mp["label"][held] == "sleep", "Person", "Empty"),
+                                 lambda c: cb.presence_features(c)[None],
+                                 {"Empty": "Empty room", "Person": "Resting"})
+    except (OSError, ImportError, ValueError) as e:
+        print(f"No CSI-Bench models or data ({e}); replaying activities only.\n")
+    return sources
+
+
+def source_text(sources):
+    parts = ["activities from the MMU ESP32 dataset"]
+    if "fall" in sources:
+        parts.append("falls from CSI-Bench ESP32 clips")
+    if "room" in sources:
+        parts.append("empty room / resting from CSI-Bench smart-home devices (not ESP32)")
+    return ("Replayed CSI: real recordings of people the models never trained on, "
+            f"run through the models now ({'; '.join(parts)}). Not live.")
+
+
+def step(sources, rng, kind, true_label):
+    """Run one routine step. Returns (logged name, confidence, correct) or None."""
+    if kind not in sources:
+        return None
+    name, conf = sources[kind].run(rng, true_label)
+    expected = {"Nonfall": "Movement", "Empty": "Empty room", "Person": "Resting"}
+    return name, conf, name == expected.get(true_label, true_label)
+
+
+def show(clock, name, conf, ok, true_label):
+    print(f"{clock}  {name:<10} {conf:.0%}" + ("" if ok else f"   (true: {true_label})"),
+          flush=True)
+
+
+def replay_day(sources, rng):
+    if DB_PATH.exists():
+        DB_PATH.unlink()  # start from an empty log
+    conn = connect()
+    set_source(conn, source_text(sources))
+    day = datetime.combine(datetime.now().date(), datetime.min.time())
+    n = correct = 0
+    for clock, kind, true_label in ROUTINE:
+        result = step(sources, rng, kind, true_label)
+        if result is None:
+            continue
+        name, conf, ok = result
+        h, m = map(int, clock.split(":"))
+        log_event(conn, day + timedelta(hours=h, minutes=m), name, conf)
+        n, correct = n + 1, correct + ok
+        show(clock, name, conf, ok, true_label)
+    conn.close()
+    print(f"\nLogged {n} events to {DB_PATH} ({correct}/{n} predicted correctly)")
+
+
+def replay_live(sources, rng, every):
+    conn = connect()
+    set_source(conn, source_text(sources))
+    print(f"Replaying one clip every {every:g} s into {DB_PATH}. Ctrl+C to stop.")
+    steps = [(k, t) for _, k, t in ROUTINE if k in sources]
+    i = correct = 0
+    try:
+        while True:
+            kind, true_label = steps[i % len(steps)]
+            name, conf, ok = step(sources, rng, kind, true_label)
+            now = datetime.now()
+            log_event(conn, now, name, conf)
+            i, correct = i + 1, correct + ok
+            show(f"{now:%H:%M:%S}", name, conf, ok, true_label)
+            time.sleep(every)
+    except KeyboardInterrupt:
+        print(f"\nStopped. {correct}/{i} predicted correctly.")
+    finally:
+        conn.close()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--day", action="store_true", help="fill today with a scripted day at once")
+    p.add_argument("--every", type=float, default=10, help="seconds between clips (live)")
+    p.add_argument("--seed", type=int, default=0)
+    args = p.parse_args()
+
+    sources = load_sources()
+    rng = np.random.default_rng(args.seed)
+    if args.day:
+        replay_day(sources, rng)
+    else:
+        replay_live(sources, rng, args.every)
+
+
+if __name__ == "__main__":
+    main()
