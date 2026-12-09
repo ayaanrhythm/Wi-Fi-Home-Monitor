@@ -2,8 +2,9 @@
 
 import streamlit as st
 
+import ui
 from ai_cards import chat_card
 
-st.title("Assistant")
-st.caption("Ask about the activity log in plain English.")
+ui.page_head("Assistant", "Ask about the day",
+             "Plain-English questions, answered from the activity log only.")
 chat_card(st.session_state["_d"])

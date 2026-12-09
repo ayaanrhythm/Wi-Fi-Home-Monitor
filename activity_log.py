@@ -13,6 +13,9 @@ import pandas as pd
 
 DB_PATH = Path(__file__).parent / "data" / "activity_log.db"
 
+# Logged states that are not movement: they don't end an inactivity gap
+NO_MOVEMENT = {"Empty room", "Resting"}
+
 
 def connect(db_path=DB_PATH):
     conn = sqlite3.connect(db_path)
@@ -24,7 +27,27 @@ def connect(db_path=DB_PATH):
                confidence REAL NOT NULL
            )"""
     )
+    # One row per setting, e.g. key 'source' = where the events came from
+    conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
     return conn
+
+
+def set_source(conn, text):
+    """Record where the logged events come from (shown on the dashboard)."""
+    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('source', ?)", (text,))
+    conn.commit()
+
+
+def get_source(db_path=DB_PATH):
+    """Return the source text saved with set_source, or None."""
+    if not Path(db_path).exists():
+        return None
+    with sqlite3.connect(db_path) as conn:
+        try:
+            row = conn.execute("SELECT value FROM meta WHERE key = 'source'").fetchone()
+        except sqlite3.OperationalError:  # log made before the meta table existed
+            return None
+    return row[0] if row else None
 
 
 def log_event(conn, time, activity, confidence):
@@ -33,6 +56,29 @@ def log_event(conn, time, activity, confidence):
         (time.isoformat(timespec="seconds"), activity, float(confidence)),
     )
     conn.commit()
+
+
+def log_events(conn, rows):
+    """Log many (time, activity, confidence) rows at once, with one commit."""
+    conn.executemany(
+        "INSERT INTO events (time, activity, confidence) VALUES (?, ?, ?)",
+        [(t.isoformat(timespec="seconds"), a, float(c)) for t, a, c in rows],
+    )
+    conn.commit()
+
+
+def day_range(db_path=DB_PATH):
+    """(first day, last day) in the log as dates, or None if nothing is logged."""
+    if not Path(db_path).exists():
+        return None
+    with sqlite3.connect(db_path) as conn:
+        try:
+            first, last = conn.execute("SELECT MIN(time), MAX(time) FROM events").fetchone()
+        except sqlite3.OperationalError:  # no events table yet
+            return None
+    if first is None:
+        return None
+    return datetime.fromisoformat(first).date(), datetime.fromisoformat(last).date()
 
 
 def load_events(db_path=DB_PATH):
@@ -54,9 +100,11 @@ def find_inactivity(events, hours=2.0, day_start=7, day_end=22, now=None):
     event, and from the last event to day_end (or to `now` if the day is still
     going). Days up to today are checked, so if data stops arriving that also
     shows up as a gap. Night hours (outside day_start..day_end) are ignored on
-    purpose, since no activity while asleep is normal.
+    purpose, since no activity while asleep is normal. "Empty room" and
+    "Resting" events are not movement, so they don't end a gap.
     Returns a list of (start, end) datetimes.
     """
+    events = events[~events["activity"].isin(NO_MOVEMENT)]
     if events.empty:
         return []
     now = now or datetime.now()

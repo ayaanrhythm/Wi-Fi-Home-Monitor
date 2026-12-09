@@ -1,47 +1,50 @@
-# Dark navy "smart home hub" look. Locked to dark so the cards always match.
+# La Casa: near-black theme with one warm champagne accent.
+# Locked to dark so the cards always match. Custom CSS lives in styles.py.
 
 [server]
 address = "localhost"        # only this computer can open the dashboard
-enableStaticServing = true   # serves static/hero.jpg (optional hero photo)
+enableStaticServing = true   # serves static/hero_room.jpg
 
 [client]
 toolbarMode = "minimal"      # hide the Deploy button
 
 [theme]
 base = "dark"
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-headingFontWeights = [700, 600, 600, 600, 500, 500]
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap"
+headingFont = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap"
+headingFontWeights = [600, 600, 600, 500, 500, 500]
+baseFontSize = 15
 
-primaryColor = "#6C5CE7"            # violet accent (buttons, sliders, active items)
-backgroundColor = "#0B0D21"         # page
-secondaryBackgroundColor = "#161936" # cards / inputs
-textColor = "#E8E9F5"
-borderColor = "#262A4D"
-linkColor = "#9D8CFF"
+primaryColor = "#D9BC8C"            # champagne accent (buttons, sliders, active items)
+backgroundColor = "#07080A"         # page
+secondaryBackgroundColor = "#111216" # inputs
+textColor = "#ECEAE4"
+borderColor = "#1E2026"
+linkColor = "#E3C99D"
 
-# One meaning per color, used by alerts, banner, and charts
-greenColor = "#3DD68C"
-orangeColor = "#F5A524"
-redColor = "#FF5C6C"
-blueColor = "#5B8CFF"
-violetColor = "#8E7CFF"
-grayColor = "#8A8FB3"
+# One meaning per color, used by alerts, status and charts
+greenColor = "#5CD6A0"
+orangeColor = "#F2A65A"
+redColor = "#FF6B6B"
+blueColor = "#7FA6FF"
+violetColor = "#D9BC8C"             # the old "violet" accent slot now carries the champagne accent
+grayColor = "#8C8A86"
 
-metricValueFontSize = "2.6rem"
-metricValueFontWeight = 700
+metricValueFontSize = "2.4rem"
+metricValueFontWeight = 500
 
 baseRadius = "large"
 showSidebarBorder = false
-paddingTop = "1.5rem"
+paddingTop = "1.25rem"
 
-chartCategoricalColors = ["#5B8CFF", "#FF5C6C", "#F5A524", "#3DD68C", "#8E7CFF", "#8A8FB3"]
-dataframeHeaderBackgroundColor = "#1C2042"
-dataframeBorderColor = "#262A4D"
+chartCategoricalColors = ["#7FA6FF", "#FF6B6B", "#F2A65A", "#5CD6A0", "#D9BC8C", "#8C8A86"]
+dataframeHeaderBackgroundColor = "#111216"
+dataframeBorderColor = "#1E2026"
 
 [theme.sidebar]
-backgroundColor = "#0E1028"
-secondaryBackgroundColor = "#161936"
-textColor = "#E8E9F5"
-borderColor = "#262A4D"
-primaryColor = "#6C5CE7"
-linkColor = "#9D8CFF"
+backgroundColor = "#0A0B0D"
+secondaryBackgroundColor = "#121317"
+textColor = "#ECEAE4"
+borderColor = "#1E2026"
+primaryColor = "#D9BC8C"
+linkColor = "#E3C99D"

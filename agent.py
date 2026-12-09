@@ -24,7 +24,7 @@ from datetime import date, datetime, time
 
 from dotenv import load_dotenv
 
-from activity_log import find_falls, find_inactivity, load_events
+from activity_log import NO_MOVEMENT, find_falls, find_inactivity, get_source, load_events
 from summary import summarize_day
 
 load_dotenv()  # reads GEMINI_API_KEY (and optional GEMINI_MODEL) from .env
@@ -38,22 +38,24 @@ MAX_EVENTS = 200  # cap on rows returned to the model in one look-up
 
 SYSTEM_PROMPT = """You are the assistant for a WiFi smart home monitor.
 An ML model guesses a person's activity from WiFi signals and logs each guess
-with a time and a confidence. When the room is empty nothing is logged, so a
-gap in the log can also mean the person was out of the room. You help a family
-member understand that log.
+with a time and a confidence. You help a family member understand that log.
 
 Rules:
 - Only state facts you got from the tools. Never guess times or counts.
 - If the tools don't have the answer, say so.
 - Predictions can be wrong. Mention low confidence (under 50%) when it matters.
 - Falls and long inactivity are the important things. Mention them first.
+- Call a logged fall a "possible fall", since the model can be wrong.
+- "Quiet" or "inactive" means the inactivity alerts from get_alerts, not
+  single "Empty room" or "Resting" events. Use the alerts for those questions.
 - Write plain, friendly English. Use 12-hour times like 3:10 PM.
 - Don't diagnose or give medical advice, and don't add disclaimers.
 
 The day being looked at is {today}. Data exists for these days: {days}.
 Alert settings: inactivity alert after {hours} hours with no activity between
 {day_start}:00 and {day_end}:00, and falls count as confident at
-{fall_conf:.0%} confidence or more."""
+{fall_conf:.0%} confidence or more.
+Where the data comes from: {source} Only mention this when asked."""
 
 
 @dataclass
@@ -103,13 +105,14 @@ def make_tools(events, settings):
         df = events[events["time"].dt.date == d]
         if df.empty:
             return {"day": day, "events": 0}
+        moves = df[~df["activity"].isin(NO_MOVEMENT)]["time"]  # not "Empty room"/"Resting"
         part = df["time"].dt.hour.map(
             lambda h: "morning" if h < 12 else "afternoon" if h < 17 else "evening")
         return {
             "day": day,
             "events": len(df),
-            "first_activity": f"{df['time'].min():%H:%M}",
-            "last_activity": f"{df['time'].max():%H:%M}",
+            "first_movement": f"{moves.min():%H:%M}" if len(moves) else None,
+            "last_movement": f"{moves.max():%H:%M}" if len(moves) else None,
             "activity_counts": {a: int(n) for a, n in df["activity"].value_counts().items()},
             "events_by_part_of_day": {p: int(n) for p, n in part.value_counts().items()},
             "average_confidence": round(float(df["confidence"].mean()), 2),
@@ -180,9 +183,9 @@ def _run(events, settings, message, history=(), day=None):
     from google import genai  # imported here so the app still runs without it
     from google.genai import types
 
-    days = sorted({f"{t:%Y-%m-%d}" for t in events["time"]})
-    system = SYSTEM_PROMPT.format(today=day or latest_day(events), days=", ".join(days) or "none",
-                                  **vars(settings))
+    source = get_source() or "not recorded in the log. Not live."
+    system = SYSTEM_PROMPT.format(today=day or latest_day(events), days=describe_days(events),
+                                  source=source, **vars(settings))
     # 30 s limit per request, so a slow or overloaded model can't freeze the app
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"),
                           http_options=types.HttpOptions(timeout=30_000))
@@ -204,6 +207,16 @@ def _run(events, settings, message, history=(), day=None):
         except Exception as e:
             if i == len(models) - 1 or getattr(e, "code", None) not in (404, 429, 500, 503):
                 raise
+
+
+def describe_days(events):
+    """The logged days for the prompt: a range when there are no gaps, else a list."""
+    days = sorted(set(events["time"].dt.date))
+    if not days:
+        return "none"
+    if len(days) > 3 and (days[-1] - days[0]).days == len(days) - 1:
+        return f"every day from {days[0]} to {days[-1]} ({len(days)} days)"
+    return ", ".join(map(str, days))
 
 
 def _why(error):
@@ -264,7 +277,7 @@ def fallback_summary(events, day, settings):
 if __name__ == "__main__":
     events = load_events()
     if events.empty:
-        sys.exit("No events logged yet. Run simulate_day.py first.")
+        sys.exit("No events logged yet. Run replay_esp32.py --days 60 first.")
     if not has_key():
         print("(No GEMINI_API_KEY found, using the plain summary.)\n")
     if len(sys.argv) > 1:

@@ -18,7 +18,7 @@ def main():
 
     events = load_events()
     if events.empty:
-        print(f"No events in {DB_PATH}. Run simulate_day.py first.")
+        print(f"No events in {DB_PATH}. Run replay_esp32.py --days 60 first.")
         return
 
     shown = events.tail(args.last) if args.last else events

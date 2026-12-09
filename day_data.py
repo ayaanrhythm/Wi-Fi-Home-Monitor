@@ -11,27 +11,49 @@ import streamlit as st
 
 import agent
 import charts
-from activity_log import DB_PATH, find_falls, find_inactivity, load_events
+from activity_log import (DB_PATH, NO_MOVEMENT, find_falls, find_inactivity, get_source,
+                          load_events)
 
 DEFAULTS = {"hours": 2.0, "waking": (7, 22), "fall_conf": 0.5}
+# Shown in the greeting ("Good evening, ..."). Empty means no name.
+PROFILE = {"household": ""}
 
-ICONS = {"Walk": "directions_walk", "Jump": "sports_gymnastics", "Stand": "accessibility_new",
-         "Sit-stand": "airline_seat_recline_normal", "Sit": "chair", "Empty": "door_open",
-         "Fall": "personal_injury"}
+ICONS = {"Walk": "directions_walk", "Run": "directions_run", "Stand up": "accessibility_new",
+         "Sit down": "chair", "Pick up": "back_hand", "Lie down": "bed",
+         "Fall": "personal_injury", "Jog": "directions_run", "Stand": "man",
+         "Bend down": "accessibility", "Empty room": "door_open",
+         "Resting": "airline_seat_flat", "Movement": "sensors"}
+
+UNKNOWN_NOTE = "The log doesn't say where these events came from. Not live CSI."
+
+
+def data_note():
+    """Where the logged events came from, as saved by the replay script."""
+    return get_source() or UNKNOWN_NOTE
+
+
+def sensor_label():
+    """Short name of the data source for the Sensor tiles."""
+    return "Replayed CSI" if (get_source() or "").startswith("Replayed") else "Logged"
 
 
 def init_settings():
-    for key, value in DEFAULTS.items():
+    for key, value in {**DEFAULTS, **PROFILE}.items():
         st.session_state.setdefault(key, value)
+
+
+def moving(events):
+    """Only the events that mean someone moved (not "Empty room" or "Resting")."""
+    return events[~events["activity"].isin(NO_MOVEMENT)]
 
 
 def load_day(day):
     """Load the log, apply the alert rules, and work out the day's status."""
     events = load_events()
     if events.empty:
-        st.title("Ripple")
+        st.title("La Casa")
         st.warning(f"No activity logged yet in {DB_PATH.name}. "
-                   "Run `simulate_day.py` to replay a simulated day.")
+                   "Run `replay_esp32.py --days 60` to fill it with replayed days.")
         st.stop()
 
     hours, fall_conf = st.session_state.hours, st.session_state.fall_conf
@@ -48,13 +70,22 @@ def load_day(day):
 
     if not confident.empty:
         status = ("red", "Possible fall",
-                  f"Possible fall at {confident['time'].iloc[-1]:%H:%M}", "Please check in")
-    elif gaps or not falls.empty:
-        status = ("orange", "Check in", "Worth a check-in", "Something looked unusual")
+                  f"Possible fall at {confident['time'].iloc[-1]:%H:%M}",
+                  "Please check in as soon as you can.")
+    elif gaps:
+        longest = max(gaps, key=lambda g: g[1] - g[0])
+        status = ("orange", "Needs a look", f"Quiet for {charts.duration(*longest)}",
+                  f"No movement from {longest[0]:%H:%M} to {longest[1]:%H:%M}. "
+                  "A quick call is a good idea.")
+    elif not falls.empty:
+        status = ("orange", "Needs a look", "Worth a check-in",
+                  "A low-confidence fall was flagged. A quick call is a good idea.")
     elif day_events.empty:
-        status = ("violet", "No data", "No data for this day", "Nothing was recorded")
+        status = ("violet", "No data", "Nothing recorded",
+                  "The log has no events for this day.")
     else:
-        status = ("green", "All clear", "Everything looks normal", "No alerts")
+        status = ("green", "All clear", "All is calm at home",
+                  "No falls and no long quiet spells.")
     color, label, headline, sub = status
 
     return SimpleNamespace(
@@ -67,18 +98,16 @@ def load_day(day):
 
 
 def alert_list(falls, gaps):
-    """Alerts in time order as (time, icon, title, detail)."""
+    """Alerts in time order as (time, tone, icon, title, detail), plain text."""
     alerts = []
     for _, f in falls.iterrows():
         if f["confident"]:
-            alerts.append((f["time"], ":red[:material/emergency:]",
-                           f"**Possible fall** at {f['time']:%H:%M}",
-                           f"Confidence {f['confidence']:.0%}"))
+            alerts.append((f["time"], "red", "emergency", f"Possible fall at {f['time']:%H:%M}",
+                           f"Model confidence {f['confidence']:.0%}"))
         else:
-            alerts.append((f["time"], ":orange[:material/help:]",
-                           f"**Possible fall?** at {f['time']:%H:%M}",
-                           f"Low confidence ({f['confidence']:.0%}), worth checking"))
+            alerts.append((f["time"], "orange", "help", f"Possible fall at {f['time']:%H:%M}?",
+                           f"Low confidence ({f['confidence']:.0%}), worth a look"))
     for a, b in gaps:
-        alerts.append((a, ":orange[:material/hourglass_empty:]",
-                       f"**No movement** {a:%H:%M}–{b:%H:%M}", f"For {charts.duration(a, b)}"))
+        alerts.append((a, "orange", "hourglass_empty", f"No movement {a:%H:%M}–{b:%H:%M}",
+                       f"Quiet for {charts.duration(a, b)}"))
     return sorted(alerts, key=lambda x: x[0])
