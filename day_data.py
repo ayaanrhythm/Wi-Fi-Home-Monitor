@@ -18,11 +18,9 @@ DEFAULTS = {"hours": 2.0, "waking": (7, 22), "fall_conf": 0.5}
 # Shown in the greeting ("Good evening, ..."). Empty means no name.
 PROFILE = {"household": ""}
 
-ICONS = {"Walk": "directions_walk", "Run": "directions_run", "Stand up": "accessibility_new",
-         "Sit down": "chair", "Pick up": "back_hand", "Lie down": "bed",
-         "Fall": "personal_injury", "Jog": "directions_run", "Stand": "man",
-         "Bend down": "accessibility", "Empty room": "door_open",
-         "Resting": "airline_seat_flat", "Movement": "sensors"}
+ICONS = {"Walk": "directions_walk", "Jog": "directions_run", "Stand": "man",
+         "Sit down": "chair", "Bend down": "accessibility", "Movement": "sensors",
+         "Resting": "airline_seat_flat", "Empty room": "door_open", "Fall": "personal_injury"}
 
 UNKNOWN_NOTE = "The log doesn't say where these events came from. Not live CSI."
 

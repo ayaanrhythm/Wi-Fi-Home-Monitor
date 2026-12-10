@@ -7,7 +7,7 @@ subcarriers. The same parsing works for lines read live over serial.
 
 Also loads trials from the MMU ESP32 dataset (see download_esp32.py).
 Each trial file is named Ex_Sy_Az_Ti.csv: environment x (1-3), subject
-(volunteer) y (1-8), activity z (1-10), trial i (1-20).
+(volunteer) y (1-8), activity z (1-10, see train_esp32.CLASS_MAP), trial i (1-20).
 """
 
 import csv
@@ -18,20 +18,6 @@ import numpy as np
 
 DATA_DIR = Path(__file__).parent / "data" / "ESP32_MMU"
 N_SUBCARRIERS = 52
-
-# Activity number in the file name -> what the volunteer did (paper, Table 1)
-MMU_ACTIVITIES = {
-    1: "Jumping jack",
-    2: "Squatting",
-    3: "Hand swing",
-    4: "Walking (towards Rx)",
-    5: "Walking (towards Tx)",
-    6: "Bouncing basketball",
-    7: "Jogging in place",
-    8: "Forward bend",
-    9: "Sitting down on chair",
-    10: "Standing",
-}
 
 _NAME = re.compile(r"E(\d)_S(\d)_A(\d+)_T(\d+)\.csv$", re.IGNORECASE)
 

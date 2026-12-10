@@ -13,12 +13,7 @@ def to_csv(events):
 
 
 d = st.session_state["_d"]
-day = d.day
-day_events = d.day_events
-gaps = d.gaps
-falls = d.falls
-day_start = d.day_start
-day_end = d.day_end
+day, day_events = d.day, d.day_events
 
 ui.page_head(f"{day:%A} {day.day} {day:%B %Y}", "Activity",
              f"{len(day_events)} detections on this day, from the WiFi sensing log.")
@@ -26,7 +21,7 @@ ui.page_head(f"{day:%A} {day.day} {day:%B %Y}", "Activity",
 # Timeline
 with st.container(key="card-timeline"):
     ui.card_head("Timeline", sub="Every detection across the day, 00:00 to 24:00")
-    st.altair_chart(charts.timeline(day_events, gaps, falls, day_start, day_end),
+    st.altair_chart(charts.timeline(day_events, d.gaps, d.falls, d.day_start, d.day_end),
                     alt="When activity was detected during the day, "
                         "with quiet periods and possible falls marked")
     ui.legend([("var(--orange)", "Quiet period"), ("var(--red)", "Possible fall"),

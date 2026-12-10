@@ -50,16 +50,8 @@ def get_source(db_path=DB_PATH):
     return row[0] if row else None
 
 
-def log_event(conn, time, activity, confidence):
-    conn.execute(
-        "INSERT INTO events (time, activity, confidence) VALUES (?, ?, ?)",
-        (time.isoformat(timespec="seconds"), activity, float(confidence)),
-    )
-    conn.commit()
-
-
 def log_events(conn, rows):
-    """Log many (time, activity, confidence) rows at once, with one commit."""
+    """Log (time, activity, confidence) rows, with one commit."""
     conn.executemany(
         "INSERT INTO events (time, activity, confidence) VALUES (?, ?, ?)",
         [(t.isoformat(timespec="seconds"), a, float(c)) for t, a, c in rows],
@@ -79,6 +71,17 @@ def day_range(db_path=DB_PATH):
     if first is None:
         return None
     return datetime.fromisoformat(first).date(), datetime.fromisoformat(last).date()
+
+
+def log_version(db_path=DB_PATH):
+    """(row count, last id): changes whenever the log gains or loses events."""
+    if not Path(db_path).exists():
+        return None
+    with sqlite3.connect(db_path) as conn:
+        try:
+            return conn.execute("SELECT COUNT(*), MAX(id) FROM events").fetchone()
+        except sqlite3.OperationalError:
+            return None
 
 
 def load_events(db_path=DB_PATH):
@@ -128,6 +131,14 @@ def find_inactivity(events, hours=2.0, day_start=7, day_end=22, now=None):
                 gaps.append((a, b))
         day += timedelta(days=1)
     return gaps
+
+
+def duration(a, b):
+    """'45 min', '2 h' or '2 h 10 min' between two datetimes."""
+    hours, mins = divmod(round((b - a).total_seconds() / 60), 60)
+    if hours and mins:
+        return f"{hours} h {mins} min"
+    return f"{hours} h" if hours else f"{mins} min"
 
 
 def find_falls(events, min_confidence=0.5):

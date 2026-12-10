@@ -18,7 +18,7 @@ ACCENT = "#D9BC8C"
 # One status, one color. Used by the hero pill and the status card.
 STATUS_HEX = {"green": "#5CD6A0", "orange": "#F2A65A", "red": "#FF6B6B", "violet": "#8C8A86"}
 
-_LOGO_SVG = f"""
+_LOGO_SVG = """
 <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" fill="none">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">

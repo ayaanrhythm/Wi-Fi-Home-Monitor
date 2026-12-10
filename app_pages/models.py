@@ -29,19 +29,20 @@ OVERVIEW = [
 ]
 
 
-def cm_table(y, pred, names):
-    """Confusion matrix as rows for charts.confusion, plus the raw matrix."""
-    cm = confusion_matrix(y, pred, labels=list(range(len(names))))
+def scores(bundle, features, y):
+    """Run a saved model and score it: accuracy, confusion table, recall/precision."""
+    names = bundle["class_names"]
+    pred = bundle["model"].classes_[bundle["model"].predict_proba(features).argmax(axis=1)]
+    ids = list(range(len(names)))
+    cm = confusion_matrix(y, pred, labels=ids)
     totals = cm.sum(axis=1)
     table = pd.DataFrame([
         {"true": t, "predicted": p, "n": int(cm[i, j]), "share": cm[i, j] / max(totals[i], 1)}
         for i, t in enumerate(names) for j, p in enumerate(names)])
-    return table, cm
-
-
-def predict_labels(bundle, features):
-    """Class indices (into bundle["class_names"]) the saved model predicts."""
-    return bundle["model"].classes_[bundle["model"].predict_proba(features).argmax(axis=1)]
+    precision, recall, _, support = precision_recall_fscore_support(
+        y, pred, labels=ids, zero_division=0)
+    return pred, {"acc": float((pred == y).mean()), "n": len(y), "table": table, "names": names,
+                  "precision": precision, "recall": recall, "support": support}
 
 
 @st.cache_data(show_spinner="Checking the activity model on volunteers 7 and 8...", max_entries=2)
@@ -52,34 +53,22 @@ def check_activity(saved_at):
     X, meta = te.load_all()
     subj, act = meta[:, 1], meta[:, 2]
     keep = np.isin(act, list(bundle["class_map"])) & ~np.isin(subj, bundle["train_subjects"])
-    names = bundle["class_names"]
-    y = np.array([names.index(bundle["class_map"][a]) for a in act[keep]])
-    pred = predict_labels(bundle, te.extract_esp32_features(X[keep]))
-    table, _ = cm_table(y, pred, names)
-    precision, recall, _, support = precision_recall_fscore_support(
-        y, pred, labels=list(range(len(names))), zero_division=0)
-    held = sorted(int(s) for s in set(subj[keep]))
-    return {"acc": float((pred == y).mean()), "n": int(keep.sum()), "table": table,
-            "names": names, "precision": precision, "recall": recall, "support": support,
-            "held": held}
+    y = np.array([bundle["class_names"].index(bundle["class_map"][a]) for a in act[keep]])
+    _, r = scores(bundle, te.extract_esp32_features(X[keep]), y)
+    return {**r, "held": sorted(int(s) for s in set(subj[keep]))}
 
 
 @st.cache_data(show_spinner="Checking the EHUNAM model on people c and e...", max_entries=2)
 def check_ehunam(saved_at):
     """Saved EHUNAM model on the test people, the windows the replay uses."""
-    from predict import load_model
-    from train import SPLITS, extract_features, load_split
-    model, names = load_model()
-    X, y = load_split("test")
-    pred = model.classes_[model.predict_proba(extract_features(X)).argmax(axis=1)]
-    table, _ = cm_table(y, pred, names)
-    precision, recall, _, support = precision_recall_fscore_support(
-        y, pred, labels=list(range(len(names))), zero_division=0)
+    import train as eh
+    bundle = joblib.load(eh.MODEL_PATH)
+    X, y = eh.load_split("test")
+    pred, r = scores(bundle, eh.extract_features(X), y)
+    names = bundle["class_names"]
     fall, empty, sit = names.index("Fall"), names.index("Empty"), names.index("Sit")
     others = (y != fall) & (y != empty)
-    return {"acc": float((pred == y).mean()), "n": len(y), "table": table, "names": names,
-            "precision": precision, "recall": recall, "support": support,
-            "people": SPLITS["test"], "rounds": int(getattr(model, "n_iter_", 0)),
+    return {**r, "people": eh.SPLITS["test"],
             "falls_caught": float((pred[y == fall] == fall).mean()),
             "false_alarms": float((pred[others] == fall).mean()),
             "empty_found": float((pred[y == empty] == empty).mean()),
@@ -172,7 +161,7 @@ with act_tab:
                                "Correct when predicted (precision)": percent})
 
 with ehunam_tab:
-    from predict import MODEL_PATH as EHUNAM_MODEL
+    import train as eh
     with st.container(key="card-ehunam-about"):
         ui.card_head("EHUNAM model", symbol="personal_injury",
                      sub="Gradient boosted trees on 4 s windows: signal level, motion and spectrum")
@@ -193,7 +182,7 @@ with ehunam_tab:
             ("casino", "gray", "Chance", "14%", "Guessing one of 7 classes"),
         ])
     with st.container(key="card-ehunam-check"):
-        r = run_check(check_ehunam, EHUNAM_MODEL, "Run `download_data.py`, then `train.py`.")
+        r = run_check(check_ehunam, eh.MODEL_PATH, "Run `download_data.py`, then `train.py`.")
         if r:
             ui.card_head("Check: the saved model on new people",
                          sub=f"People {' and '.join(r['people'])}, whom the model never saw. "

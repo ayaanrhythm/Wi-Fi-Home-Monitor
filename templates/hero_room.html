@@ -160,8 +160,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // how lively the signal looks for each logged activity, and its everyday name
-const ENERGY={Walk:.8,Jog:1,Run:1,'Bend down':.6,Stand:.4,'Stand up':.5,'Sit down':.5,'Lie down':.4,'Pick up':.5,Movement:.6,Resting:.08,'Empty room':0,Fall:1};
-const NAME={Walk:'Walking',Jog:'Jogging',Run:'Running','Bend down':'Bending down',Stand:'Standing','Stand up':'Standing up','Sit down':'Sitting down','Lie down':'Lying down','Pick up':'Picking something up',Movement:'Moving',Resting:'Resting','Empty room':'Room empty',Fall:'Possible fall'};
+const ENERGY={Walk:.8,Jog:1,'Bend down':.6,Stand:.4,'Sit down':.5,Movement:.6,Resting:.08,'Empty room':0,Fall:1};
+const NAME={Walk:'Walking',Jog:'Jogging','Bend down':'Bending down',Stand:'Standing','Sit down':'Sitting down',Movement:'Moving',Resting:'Resting','Empty room':'Room empty',Fall:'Possible fall'};
 const STILL=new Set(['Resting','Empty room']);
 const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0');
 const dur=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h?(r?`${h} h ${r} min`:`${h} h`):`${r} min`;};
@@ -317,9 +317,6 @@ $('pillText').textContent=C.idle.pill;
 $('pillDot').style.background=C.idle.dot;if(C.idle.k==='fall')$('pillDot').classList.add('ping');
 $('honest').textContent=C.honest;
 if(!ev.length){$('play').disabled=true;$('slider').disabled=true;}
-// screenshots only: ?t=HH:MM jumps the replay to that time
-const q=new URLSearchParams(location.search);
-if(q.has('t')){const [a,b]=q.get('t').split(':').map(Number);mode='scrub';T=a*60+b;}
 size();render(T);
 requestAnimationFrame(tick);
 if(reduce)tick(performance.now());

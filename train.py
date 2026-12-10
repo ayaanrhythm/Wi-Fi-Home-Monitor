@@ -65,21 +65,14 @@ def windows(capture):
     return np.stack([capture[s:s + WIN] for s in starts])
 
 
-def load_split(split, with_capture=False):
-    """Return (X, y) for 'train', 'val' or 'test'. X has shape (N, 400, 30).
-
-    With with_capture=True also return each window's capture name; windows of
-    one capture are consecutive and in time order.
-    """
+def load_split(split):
+    """Return (X, y) for 'train', 'val' or 'test'. X has shape (N, 400, 30)."""
     meta = captures()
     meta = meta[meta["split"] == split]
     with np.load(DATA_DIR / "captures.npz") as z:
         parts = [windows(z[c]) for c in meta["capture"]]
     labels = [CLASS_NAMES.index(CODES[a]) for a in meta["activity"]]
     y = np.concatenate([np.full(len(p), lab) for p, lab in zip(parts, labels)])
-    if with_capture:
-        cap = np.concatenate([np.full(len(p), c) for p, c in zip(parts, meta["capture"])])
-        return np.concatenate(parts), y, cap
     return np.concatenate(parts), y
 
 

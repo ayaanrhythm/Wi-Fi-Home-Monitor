@@ -5,6 +5,8 @@ import math
 import altair as alt
 import pandas as pd
 
+from activity_log import duration  # noqa: F401  (the pages use charts.duration)
+
 ACCENT = "#D9BC8C"   # champagne, the one accent color
 ORANGE = "#F2A65A"
 RED = "#FF6B6B"
@@ -15,24 +17,16 @@ DEEP_ACCENT = "#5E4E36"
 
 # Fixed color per activity. Green, amber and red are left out on purpose: they
 # only mean status (OK / check in / possible fall), so Fall is the only red.
-# Jog, Stand, Bend down, Empty room, Resting and Movement come from the ESP32 replay.
-ACTIVITY_COLORS = {"Walk": "#5B8CFF", "Run": "#22D3EE", "Jog": "#38BDF8",
-                   "Stand up": "#A78BFA", "Stand": "#C4B5FD", "Sit down": "#E879F9",
-                   "Pick up": "#F9A8D4", "Bend down": "#F0ABFC", "Lie down": "#94A3B8",
-                   "Resting": "#64748B", "Movement": "#818CF8", "Empty room": "#475569",
-                   "Fall": RED}
-ACTIVITY_ORDER = ["Walk", "Run", "Jog", "Stand up", "Stand", "Sit down", "Pick up", "Bend down",
-                  "Lie down", "Resting", "Movement", "Empty room", "Fall"]
+# These are the labels replay_esp32.py logs.
+ACTIVITY_COLORS = {"Walk": "#5B8CFF", "Jog": "#38BDF8", "Stand": "#C4B5FD",
+                   "Sit down": "#E879F9", "Bend down": "#F0ABFC", "Movement": "#818CF8",
+                   "Resting": "#64748B", "Empty room": "#475569", "Fall": RED}
+ACTIVITY_ORDER = list(ACTIVITY_COLORS)
 
 
 def hour_of_day(t):
     """Position on a 0-24 axis."""
     return t.hour + t.minute / 60 + t.second / 3600
-
-
-def duration(a, b):
-    mins = round((b - a).total_seconds() / 60)
-    return f"{mins // 60} h {mins % 60} min" if mins >= 60 else f"{mins} min"
 
 
 def _hour_axis():

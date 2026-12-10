@@ -43,7 +43,7 @@ from datetime import date, datetime, timedelta
 import joblib
 import numpy as np
 
-from activity_log import DB_PATH, connect, log_event, log_events, set_source
+from activity_log import DB_PATH, connect, log_events, set_source
 from train_esp32 import MODEL_PATH, extract_esp32_features, load_all
 
 # A daily routine as (time, kind, true label). kind is "act" (activity),
@@ -151,9 +151,9 @@ class Source:
     model's probability of that answer.
     """
 
-    def __init__(self, bundle, clips, labels, features, log_names, binary=None):
+    def __init__(self, bundle, clips, labels, features, binary=None):
         self.bundle, self.clips, self.labels = bundle, clips, np.asarray(labels)
-        self.features, self.log_names, self.binary = features, log_names, binary
+        self.features, self.binary = features, binary
 
     def run(self, rng, true_label):
         """Pick a clip with this true label; return (logged name, confidence)."""
@@ -165,7 +165,7 @@ class Source:
             target, yes, no = self.binary
             p = float(probs[names.index(target)])
             return (yes, p) if names[best] == target else (no, 1 - p)
-        return self.log_names.get(names[best], names[best]), float(probs[best])
+        return names[best], float(probs[best])
 
 
 # EHUNAM class -> true label of a fall step or a room step (others are not used)
@@ -181,7 +181,7 @@ def load_sources():
     subj, act = meta[:, 1], meta[:, 2]
     keep = np.isin(act, list(bundle["class_map"])) & ~np.isin(subj, bundle["train_subjects"])
     sources = {"act": Source(bundle, X[keep], [bundle["class_map"][a] for a in act[keep]],
-                             extract_esp32_features, {})}
+                             extract_esp32_features)}
     try:
         sources.update(load_ehunam())
     except (OSError, ImportError, ValueError, KeyError) as e:
@@ -192,15 +192,14 @@ def load_sources():
 def load_ehunam():
     """Fall and room sources from the EHUNAM test people (never trained on)."""
     import train as eh
-    from predict import MODEL_PATH as EHUNAM_MODEL
-    bundle = joblib.load(EHUNAM_MODEL)
+    bundle = joblib.load(eh.MODEL_PATH)
     X, y = eh.load_split("test")
     names = np.array(eh.CLASS_NAMES)[y]
     return {
         "fall": Source(bundle, X, [EHUNAM_FALL.get(n, "") for n in names],
-                       eh.extract_features, {}, binary=("Fall", "Fall", "Movement")),
+                       eh.extract_features, binary=("Fall", "Fall", "Movement")),
         "room": Source(bundle, X, [EHUNAM_ROOM.get(n, "") for n in names],
-                       eh.extract_features, {}, binary=("Empty", "Empty room", "Resting")),
+                       eh.extract_features, binary=("Empty", "Empty room", "Resting")),
     }
 
 
@@ -276,7 +275,7 @@ def replay_live(sources, rng, every):
             kind, true_label = steps[i % len(steps)]
             name, conf, ok = step(sources, rng, kind, true_label)
             now = datetime.now()
-            log_event(conn, now, name, conf)
+            log_events(conn, [(now, name, conf)])
             i, correct = i + 1, correct + ok
             show(f"{now:%H:%M:%S}", name, conf, ok, true_label)
             time.sleep(every)

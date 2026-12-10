@@ -3,37 +3,20 @@
 summarize_day() is the only public function. It takes the same data the
 dashboard already has and returns a short paragraph of text. Right now it
 uses simple rules; later it can be swapped for an LLM call with the same
-inputs and output, without touching app.py.
+inputs and output, without touching the pages.
 """
 
-# How each model label reads in a sentence
+from activity_log import NO_MOVEMENT, duration
+
+# How each logged label reads in a sentence
 PHRASES = {
-    "Walk": "walking",
-    "Run": "running",
-    "Sit down": "sitting down",
-    "Stand up": "standing up",
-    "Lie down": "lying down",
-    "Pick up": "picking things up",
-    "Fall": "a possible fall",
-    "Jog": "jogging",
-    "Stand": "standing",
-    "Bend down": "bending down",
-    "Empty room": "nobody in the room",
-    "Resting": "resting",
-    "Movement": "movement",
+    "Walk": "walking", "Jog": "jogging", "Stand": "standing", "Sit down": "sitting down",
+    "Bend down": "bending down", "Movement": "movement", "Resting": "resting",
+    "Empty room": "nobody in the room", "Fall": "a possible fall",
 }
 
-
 # Not a sign that someone is up and about after a fall
-NOT_MOVING = {"Fall", "Empty room", "Resting"}
-
-
-def _duration(delta):
-    minutes = round(delta.total_seconds() / 60)
-    hours, minutes = divmod(minutes, 60)
-    if hours and minutes:
-        return f"{hours} h {minutes} min"
-    return f"{hours} h" if hours else f"{minutes} min"
+NOT_MOVING = NO_MOVEMENT | {"Fall"}
 
 
 def summarize_day(events, gaps, falls):
@@ -65,7 +48,7 @@ def summarize_day(events, gaps, falls):
 
     for start, end in gaps:
         parts.append(f"It was quiet from {start:%H:%M} to {end:%H:%M} "
-                     f"({_duration(end - start)}) with no movement detected.")
+                     f"({duration(start, end)}) with no movement detected.")
 
     # A fall followed by more falls reads as one episode; describe it once,
     # then say when ordinary movement came back.
@@ -90,7 +73,7 @@ def summarize_day(events, gaps, falls):
             nxt = after.iloc[0]
             phrase = PHRASES.get(nxt["activity"], nxt["activity"].lower())
             sentence += (f" Normal movement ({phrase}) resumed "
-                         f"{_duration(nxt['time'] - last)} later.")
+                         f"{duration(last, nxt['time'])} later.")
         else:
             sentence += " No movement has been detected since."
         parts.append(sentence)

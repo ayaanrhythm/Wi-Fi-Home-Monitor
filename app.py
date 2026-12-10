@@ -13,13 +13,22 @@ from datetime import date
 import streamlit as st
 
 import styles
-from activity_log import day_range
+from activity_log import day_range, log_version
 from ai_cards import floating_chat
 from day_data import init_settings, load_day, sensor_label
 from ui import icon
 
 st.set_page_config(page_title="La Casa", page_icon=":material/home:", layout="wide")
 init_settings()
+st.session_state["log_version"] = log_version()  # what this run of the page shows
+
+
+@st.fragment(run_every="5s")
+def follow_log():
+    """Rerun the whole page when the replay adds events, so it stays in step with the log."""
+    if log_version() != st.session_state["log_version"]:
+        st.rerun(scope="app")
+
 
 PAGES = [
     st.Page("app_pages/dashboard.py", title="Home", icon=":material/home:", default=True),
@@ -42,8 +51,11 @@ with st.sidebar:
     # The calendar only offers days in the log. It opens on today, or on the
     # last logged day if the log stops before today.
     first, last = day_range() or (None, None)
-    if last and not first <= st.session_state.get("day", last) <= last:
-        del st.session_state["day"]  # a day from an older log
+    shown = st.session_state.get("day")
+    if shown and (not last or not first <= shown <= last  # a day from an older log
+                  or shown == st.session_state.get("log_last") != last):  # the log reached a new day
+        del st.session_state["day"]
+    st.session_state["log_last"] = last
     opening = min(max(date.today(), first), last) if last else date.today()
     day = st.date_input("Day", value=opening, min_value=first, max_value=last, key="day",
                         persist_state="session", label_visibility="collapsed")
@@ -53,6 +65,7 @@ with st.sidebar:
   <div>{icon("history")} {sensor_label()} data, not live</div>
   <div>{icon("lock")} Data stays on this computer</div>
 </div>""")
+    follow_log()  # before load_day, which stops the page while the log is empty
 
 d = load_day(day)
 styles.inject()
